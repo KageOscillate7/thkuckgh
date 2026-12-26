@@ -237,13 +237,14 @@ function Invoke-Bench([string]$ProfileName, [string[]]$Tests, [int]$Runs = 3, [i
 }
 
 function Compare-Bench([string]$A, [string]$B) {
-    $a = Read-Json $A; $b = Read-Json $B
-    $L = @("| metric | A ($($a.conditions.label)) | B ($($b.conditions.label)) | delta % | A spread % | B spread % |", '|---|---:|---:|---:|---:|---:|')
-    foreach ($p in $a.metrics.PSObject.Properties) {
-        $bv = $b.metrics.($p.Name)
+    # Distinct local names: PowerShell variables are case-insensitive and $A, $B are typed [string].
+    $ra = Read-Json $A; $rb = Read-Json $B
+    $L = @("| metric | A ($($ra.conditions.label)) | B ($($rb.conditions.label)) | delta % | A spread % | B spread % |", '|---|---:|---:|---:|---:|---:|')
+    foreach ($p in $ra.metrics.PSObject.Properties) {
+        $bv = $rb.metrics.($p.Name)
         if ($null -eq $bv) { continue }
         $d = if ([double]$p.Value -ne 0) { Format-Num (100 * ([double]$bv - [double]$p.Value) / [math]::Abs([double]$p.Value)) 2 } else { 'n/a' }
-        $L += "| $($p.Name) | $(Format-Num $p.Value 3) | $(Format-Num $bv 3) | $d | $(Format-Num $a.spreadPct.($p.Name) 2) | $(Format-Num $b.spreadPct.($p.Name) 2) |"
+        $L += "| $($p.Name) | $(Format-Num $p.Value 3) | $(Format-Num $bv 3) | $d | $(Format-Num $ra.spreadPct.($p.Name) 2) | $(Format-Num $rb.spreadPct.($p.Name) 2) |"
     }
     $L -join "`n"
 }

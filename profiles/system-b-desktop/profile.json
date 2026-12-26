@@ -1,0 +1,47 @@
+{
+  "name": "system-b-desktop",
+  "description": "Desktop: Ryzen 5 5600, Gigabyte A520M DS3H V2, 16 GB DDR4-3200, RTX 3060 12 GB, 1 TB NVMe",
+  "match": { "systemRegex": "A520M DS3H V2", "cpuRegex": "Ryzen 5 5600" },
+  "tweaks": [
+    {
+      "id": "game-mode-on", "area": "windows", "type": "registry", "status": "baseline", "risk": "low", "requires": "none",
+      "path": "HKCU:\\Software\\Microsoft\\GameBar", "name": "AutoGameModeEnabled", "kind": "DWord", "value": 1,
+      "rationale": "Microsoft-recommended default; already on at audit. Kept and checked by verify."
+    },
+    {
+      "id": "background-capture-off", "area": "windows", "type": "registry", "status": "baseline", "risk": "low", "requires": "none",
+      "path": "HKCU:\\System\\GameConfigStore", "name": "GameDVR_Enabled", "kind": "DWord", "value": 0,
+      "rationale": "Background recording costs GPU/CPU time; already off at audit. Kept and checked by verify."
+    },
+    {
+      "id": "usb-selective-suspend-off", "area": "usb-input", "type": "power", "status": "candidate", "risk": "low", "requires": "none",
+      "sub": "2a737441-1930-4402-8d77-b2bebba308a3", "setting": "48e6b7a6-50f5-4782-a5d4-53bb8f07e226", "ac": 0, "dc": null,
+      "rationale": "Audit found selective suspend enabled on AC. Stops idle USB devices being suspended (resume hitches on some mice/headsets). Tested 2026-12-26: no measurable change in DPC/ISR or idle load; reverted. Optional if a USB device shows wake-up lag."
+    },
+    {
+      "id": "mmcss-responsiveness-10", "area": "cpu-scheduling", "type": "registry", "status": "candidate", "risk": "low", "requires": "reboot",
+      "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile", "name": "SystemResponsiveness", "kind": "DWord", "value": 10,
+      "rationale": "Lowers the CPU share MMCSS reserves for low-priority work from 20% to 10% for MMCSS-registered threads only. Untested: needs a reboot and an in-game A/B."
+    },
+    {
+      "id": "hags-on", "area": "gpu", "type": "registry", "status": "candidate", "risk": "medium", "requires": "reboot",
+      "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers", "name": "HwSchMode", "kind": "DWord", "value": 2,
+      "rationale": "Hardware-accelerated GPU scheduling is unset (off) at audit. Results are game-dependent and it raises VRAM use slightly. Untested: needs a reboot and an in-game A/B."
+    },
+    {
+      "id": "nic-interrupt-moderation-off", "area": "network", "type": "netadapter", "status": "candidate", "risk": "medium", "requires": "none",
+      "keyword": "*InterruptModeration", "value": "0",
+      "rationale": "Trades CPU/DPC load for lower packet latency. Changing it resets the adapter (drops the connection for a few seconds). Untested: ICMP timing is too coarse to show the effect."
+    },
+    {
+      "id": "network-throttling-off", "area": "network", "type": "registry", "status": "rejected", "risk": "low", "requires": "reboot",
+      "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile", "name": "NetworkThrottlingIndex", "kind": "DWord", "value": 4294967295,
+      "rationale": "Rejected: the throttle (10 packets/ms during multimedia playback, about 120 Mbit/s of full-size frames) cannot bind on this PC's 100 Mbit/s link."
+    },
+    {
+      "id": "priority-separation-26", "area": "cpu-scheduling", "type": "registry", "status": "rejected", "risk": "low", "requires": "none",
+      "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\PriorityControl", "name": "Win32PrioritySeparation", "kind": "DWord", "value": 38,
+      "rationale": "Rejected: 0x26 selects the same short, variable, 3x-foreground quanta that the client default (2) already resolves to."
+    }
+  ]
+}

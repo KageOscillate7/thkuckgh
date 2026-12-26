@@ -1,0 +1,32 @@
+{
+  "name": "system-a-loq",
+  "description": "Laptop: Lenovo LOQ, Core i5-13450HX, RTX 4050 Laptop GPU, 16 GB RAM, 500 GB SSD, 144 Hz panel",
+  "match": { "systemRegex": "LENOVO", "cpuRegex": "i5-13450HX" },
+  "tweaks": [
+    {
+      "id": "game-mode-on", "area": "windows", "type": "registry", "status": "candidate", "risk": "low", "requires": "none",
+      "path": "HKCU:\\Software\\Microsoft\\GameBar", "name": "AutoGameModeEnabled", "kind": "DWord", "value": 1,
+      "rationale": "Microsoft-recommended default. Not audited on this machine yet."
+    },
+    {
+      "id": "background-capture-off", "area": "windows", "type": "registry", "status": "candidate", "risk": "low", "requires": "none",
+      "path": "HKCU:\\System\\GameConfigStore", "name": "GameDVR_Enabled", "kind": "DWord", "value": 0,
+      "rationale": "Background recording costs GPU/CPU time. Not audited on this machine yet."
+    },
+    {
+      "id": "usb-selective-suspend-off-ac", "area": "usb-input", "type": "power", "status": "candidate", "risk": "low", "requires": "none",
+      "sub": "2a737441-1930-4402-8d77-b2bebba308a3", "setting": "48e6b7a6-50f5-4782-a5d4-53bb8f07e226", "ac": 0, "dc": null,
+      "rationale": "AC only, so battery life is untouched. Optional; only if an external mouse/headset shows wake-up lag."
+    },
+    {
+      "id": "mmcss-responsiveness-10", "area": "cpu-scheduling", "type": "registry", "status": "candidate", "risk": "low", "requires": "reboot",
+      "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile", "name": "SystemResponsiveness", "kind": "DWord", "value": 10,
+      "rationale": "See desktop profile. Untested."
+    },
+    {
+      "id": "hags-on", "area": "gpu", "type": "registry", "status": "candidate", "risk": "medium", "requires": "reboot",
+      "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers", "name": "HwSchMode", "kind": "DWord", "value": 2,
+      "rationale": "Required for DLSS Frame Generation on the RTX 4050; otherwise game-dependent. Untested on this machine."
+    }
+  ]
+}

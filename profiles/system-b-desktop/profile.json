@@ -16,7 +16,7 @@
     {
       "id": "usb-selective-suspend-off", "area": "usb-input", "type": "power", "status": "candidate", "risk": "low", "requires": "none",
       "sub": "2a737441-1930-4402-8d77-b2bebba308a3", "setting": "48e6b7a6-50f5-4782-a5d4-53bb8f07e226", "ac": 0, "dc": null,
-      "rationale": "Audit found selective suspend enabled on AC. Stops idle USB devices being suspended (resume hitches on some mice/headsets). Tested 2026-12-26: no measurable change in DPC/ISR or idle load; reverted. Optional if a USB device shows wake-up lag."
+      "rationale": "Audit found selective suspend enabled on AC. Stops idle USB devices being suspended (resume hitches on some mice/headsets). Tested 2026-12-26 with the PC in use: CPU/memory unchanged, DPC/ISR deltas smaller than baseline-to-baseline noise, so no demonstrated benefit; reverted. Optional if a USB device shows wake-up lag."
     },
     {
       "id": "mmcss-responsiveness-10", "area": "cpu-scheduling", "type": "registry", "status": "candidate", "risk": "low", "requires": "reboot",

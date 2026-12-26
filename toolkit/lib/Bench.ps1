@@ -132,6 +132,7 @@ function Test-Net([int]$Count = 50) {
             if ($j) { $m["ping.$name.jitterMs"] = ($j | Measure-Object -Average).Average }
         }
     }
+    if ($m['ping.internet.avgMs'] -lt 1 -and $m['ping.internet.lossPct'] -eq 0) { Write-Warning 'Internet ping under 1 ms: a VPN/tunnel is answering ICMP locally, so ping figures are not valid.'; $m['ping.tunnelSuspected'] = 1.0 }
     $nic = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object Status -eq 'Up' | Select-Object -First 1
     if ($nic) { $m['nic.linkMbps'] = [double]$nic.Speed / 1e6 }
     $m

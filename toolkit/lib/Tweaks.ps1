@@ -114,8 +114,11 @@ function Invoke-Apply($Profile, [string[]]$Only, [switch]$NoRestorePoint, [switc
     if ($blocked -and -not $Force) { throw "Refusing rejected/high-risk tweak(s) without -Force: $($blocked.id -join ', ')" }
     if (-not $sel) { Write-Host 'Nothing to apply (no validated tweaks; use -Only <id> to test a candidate).'; return }
     if (-not $NoRestorePoint) {
-        # Best effort: Windows allows one restore point per 24 h and it may be turned off.
-        try { Checkpoint-Computer -Description "WinTune $($Profile.name)" -RestorePointType MODIFY_SETTINGS -ErrorAction Stop; Write-Host 'Restore point created.' }
+        # Best effort: Windows allows one restore point per 24 h (it only warns when throttled) and it may be turned off.
+        try {
+            Checkpoint-Computer -Description "WinTune $($Profile.name)" -RestorePointType MODIFY_SETTINGS -ErrorAction Stop -WarningVariable rpWarn -WarningAction SilentlyContinue
+            if ($rpWarn) { Write-Warning 'No new restore point: one was already created in the last 24 hours. The ledger still records every change.' } else { Write-Host 'Restore point created.' }
+        }
         catch { Write-Warning "No restore point created: $($_.Exception.Message)" }
     }
     $lp = Get-LedgerPath $Profile.name
@@ -173,6 +176,7 @@ function Export-RollbackPackage([string]$ProfileName) {
     $lp = Get-LedgerPath $ProfileName
     if (-not (Test-Path $lp)) { Write-Host 'No ledger yet; nothing to export.'; return }
     $dst = Join-Path (Get-RepoRoot) "profiles\$ProfileName\rollback\ledger-$((Get-Date).ToString('yyyyMMdd-HHmmss')).json"
+    New-Item -ItemType Directory -Path (Split-Path $dst) -Force | Out-Null
     Copy-Item $lp $dst
     Write-Host "Rollback package: $dst"
 }

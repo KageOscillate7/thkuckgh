@@ -107,7 +107,7 @@ function Test-Gpu([int]$Seconds = 20) {
     $m = @{}
     foreach ($k in 'tempC', 'utilPct', 'powerW', 'clockMHz', 'vramMB') {
         $vals = @($s | ForEach-Object { $_[$k] } | Where-Object { $null -ne $_ })
-        if ($vals) { $m["gpu.$k.avg"] = ($vals | Measure-Object -Average).Average; $m["gpu.$k.max"] = ($vals | Measure-Object -Maximum).Maximum }
+        if ($vals) { $m["$k.avg"] = ($vals | Measure-Object -Average).Average; $m["$k.max"] = ($vals | Measure-Object -Maximum).Maximum }
     }
     $m
 }
@@ -217,7 +217,7 @@ function Invoke-Bench([string]$ProfileName, [string[]]$Tests, [int]$Runs = 3, [i
         }
         foreach ($k in ($all | ForEach-Object { $_.Keys } | Sort-Object -Unique)) {
             $vals = @($all | ForEach-Object { $_[$k] } | Where-Object { $null -ne $_ } | ForEach-Object { [double]$_ })
-            if (-not $vals) { continue }
+            if ($vals.Count -eq 0) { continue }
             $med = Get-Median $vals
             $metrics["$t.$k"] = [math]::Round($med, 3)
             if ($vals.Count -gt 1 -and $med -ne 0) { $spread["$t.$k"] = [math]::Round(100 * (($vals | Measure-Object -Maximum).Maximum - ($vals | Measure-Object -Minimum).Minimum) / [math]::Abs($med), 2) }

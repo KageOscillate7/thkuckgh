@@ -27,9 +27,9 @@ namespace PCTweaker
                     {
                         device = info.DeviceName,
                         Id = "display:" + info.DeviceName,
-                        Name = "Highest refresh rate: " + info.DeviceName.Replace(@"\\.\", ""),
-                        Gain = "Smoother",
-                        Details = "Sets this monitor to the highest refresh rate it offers at the current resolution."
+                        Name = Lang.T("refresh.name", info.DeviceName.Replace(@"\\.\", "")),
+                        Gain = Lang.T("gain.smoother"),
+                        Details = Lang.T("refresh.text")
                     });
                 }
             }
@@ -41,7 +41,7 @@ namespace PCTweaker
         {
             var mode = NewMode();
             if (!EnumDisplaySettings(device, CurrentSettings, ref mode))
-                throw new InvalidOperationException("Could not read the monitor's current mode.");
+                throw new InvalidOperationException(Lang.T("error.mode"));
             return mode;
         }
 
@@ -68,8 +68,8 @@ namespace PCTweaker
                 var now = Current();
                 int best = Highest(now);
                 return now.dmDisplayFrequency >= best
-                    ? "Applied (" + best + " Hz)"
-                    : now.dmDisplayFrequency + " Hz, can do " + best + " Hz";
+                    ? Lang.T("status.hz", best)
+                    : Lang.T("status.hzcan", now.dmDisplayFrequency, best);
             }
         }
 
@@ -100,7 +100,7 @@ namespace PCTweaker
             mode.dmDisplayFrequency = hz;
             mode.dmFields = BitsPerPel | PelsWidth | PelsHeight | Frequency;
             int result = ChangeDisplaySettingsEx(device, ref mode, IntPtr.Zero, UpdateRegistry, IntPtr.Zero);
-            if (result != 0) throw new InvalidOperationException("Windows refused " + hz + " Hz (code " + result + ").");
+            if (result != 0) throw new InvalidOperationException(Lang.T("error.refused", hz, result));
         }
 
         static DevMode NewMode()

@@ -46,10 +46,10 @@ namespace PCTweaker
             kind = RegistryValueKind.Unknown;
             using (var key = Reg.Machine.OpenSubKey(PathFor(id)))
             {
-                if (key == null) throw new InvalidOperationException("No saved original value.");
+                if (key == null) throw new InvalidOperationException(Lang.T("error.nobackup"));
                 if (Convert.ToInt32(key.GetValue("Existed", 0)) == 0) return false;
                 value = key.GetValue("Value", null, RegistryValueOptions.DoNotExpandEnvironmentNames);
-                if (value == null) throw new InvalidOperationException("The saved original value is damaged.");
+                if (value == null) throw new InvalidOperationException(Lang.T("error.damaged"));
                 kind = key.GetValueKind("Value");
                 return true;
             }
@@ -126,7 +126,7 @@ namespace PCTweaker
     public class RegistryTweak : Tweak
     {
         public RegValue[] Values;
-        public string AppliedText = "Applied", NotAppliedText = "Not applied";
+        public string AppliedText = Lang.T("status.applied"), NotAppliedText = Lang.T("status.notapplied");
 
         public override bool IsApplied { get { return Values.All(v => v.IsApplied); } }
         public override bool CanUndo { get { return Values.Any(v => v.HasBackup); } }
@@ -149,55 +149,41 @@ namespace PCTweaker
             return new RegValue { Path = path, Name = name, Target = target };
         }
 
+        static RegistryTweak Named(string id, string gain, params RegValue[] values)
+        {
+            return new RegistryTweak
+            {
+                Id = id, Name = Lang.T(id + ".name"), Details = Lang.T(id + ".text"), Gain = Lang.T("gain." + gain),
+                Values = values
+            };
+        }
+
         public static List<Tweak> System()
         {
+            const string content = CurrentVersion + "ContentDeliveryManager";
             var tweaks = new List<Tweak>();
             tweaks.AddRange(DisplayTweak.Find());
-            tweaks.Add(new RegistryTweak
-            {
-                Id = "recording", Name = "Turn off background game recording", Gain = "Medium",
-                Details = "Stops Xbox Game Bar from recording gameplay in the background. You lose \"record what happened\" clips.",
-                Values = new[]
-                {
-                    User(@"System\GameConfigStore", "GameDVR_Enabled", 0),
-                    User(CurrentVersion + "GameDVR", "AppCaptureEnabled", 0),
-                    User(CurrentVersion + "GameDVR", "HistoricalCaptureEnabled", 0)
-                }
-            });
-            tweaks.Add(new RegistryTweak
-            {
-                Id = "gamemode", Name = "Turn on Game Mode", Gain = "Small",
-                Details = "Windows prioritises the game over background work. Usually on already; benchmarks show little difference.",
-                Values = new[] { User(@"Software\Microsoft\GameBar", "AutoGameModeEnabled", 1) }
-            });
-            tweaks.Add(new RegistryTweak
-            {
-                Id = "hags", Name = "Turn on GPU scheduling (HAGS)", Gain = "Small", NeedsRestart = true,
-                Details = "Required for DLSS Frame Generation, otherwise little difference. Has no effect if your GPU or driver does not support it.",
-                Values = new[] { Machine(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", 2) }
-            });
-            tweaks.Add(new RegistryTweak
-            {
-                Id = "suggestions", Name = "Turn off Windows ads and suggested apps", Gain = "Tidier",
-                Details = "Stops Windows from suggesting and silently installing promoted apps. Does not remove installed apps or raise FPS.",
-                Values = new[]
-                {
-                    User(CurrentVersion + "ContentDeliveryManager", "SilentInstalledAppsEnabled", 0),
-                    User(CurrentVersion + "ContentDeliveryManager", "SystemPaneSuggestionsEnabled", 0),
-                    User(CurrentVersion + "ContentDeliveryManager", "SubscribedContent-338388Enabled", 0),
-                    User(CurrentVersion + "ContentDeliveryManager", "SubscribedContent-338389Enabled", 0)
-                }
-            });
-            tweaks.Add(new RegistryTweak
-            {
-                Id = "hvci", Name = "Turn off Memory Integrity (not recommended)", Gain = "0-5%", NeedsRestart = true,
-                Details = "Can help older CPUs; almost no gain on newer ones. Weakens protection against malicious drivers, and some anti-cheats require it.",
-                Warning = "Turning off Memory Integrity weakens Windows security and may stop some anti-cheat games from starting.",
-                Values = new[]
-                {
-                    Machine(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled", 0)
-                }
-            });
+            tweaks.Add(Named("recording", "medium",
+                User(@"System\GameConfigStore", "GameDVR_Enabled", 0),
+                User(CurrentVersion + "GameDVR", "AppCaptureEnabled", 0),
+                User(CurrentVersion + "GameDVR", "HistoricalCaptureEnabled", 0)));
+            tweaks.Add(Named("gamemode", "small", User(@"Software\Microsoft\GameBar", "AutoGameModeEnabled", 1)));
+
+            var hags = Named("hags", "small", Machine(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", 2));
+            hags.NeedsRestart = true;
+            tweaks.Add(hags);
+
+            tweaks.Add(Named("suggestions", "tidier",
+                User(content, "SilentInstalledAppsEnabled", 0),
+                User(content, "SystemPaneSuggestionsEnabled", 0),
+                User(content, "SubscribedContent-338388Enabled", 0),
+                User(content, "SubscribedContent-338389Enabled", 0)));
+
+            var hvci = Named("hvci", "percent",
+                Machine(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled", 0));
+            hvci.NeedsRestart = true;
+            hvci.Warning = Lang.T("hvci.warning");
+            tweaks.Add(hvci);
             return tweaks;
         }
 
@@ -221,9 +207,9 @@ namespace PCTweaker
                     tweaks.Add(new RegistryTweak
                     {
                         Id = "startup:" + perUser + approvedName + name,
-                        Name = name, Gain = perUser ? "You" : "All users",
+                        Name = name, Gain = Lang.T(perUser ? "scope.you" : "scope.all"),
                         Details = Convert.ToString(run.GetValue(name)),
-                        AppliedText = "Off", NotAppliedText = "Starts with Windows",
+                        AppliedText = Lang.T("status.off"), NotAppliedText = Lang.T("status.on"),
                         Values = new[]
                         {
                             // Same switch Task Manager uses: an odd first byte means disabled.

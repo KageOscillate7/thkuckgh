@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using PCTweaker;
 
@@ -29,6 +30,11 @@ static class Tests
 
     static Tweak Find(string id) { return Catalog.System().Concat(Catalog.Startup()).Single(t => t.Id == id); }
 
+    static string Slots(string text)
+    {
+        return string.Concat(Regex.Matches(text, @"\{\d\}").Cast<Match>().Select(m => m.Value).OrderBy(v => v));
+    }
+
     static void Main()
     {
         if (Environment.OSVersion.Platform == PlatformID.Win32NT)
@@ -37,6 +43,19 @@ static class Tests
             Environment.ExitCode = 1;
             return;
         }
+
+        var english = Lang.Table("en");
+        foreach (var language in Lang.All)
+        {
+            var table = Lang.Table(language.Key);
+            Check(english.Keys.OrderBy(k => k).SequenceEqual(table.Keys.OrderBy(k => k)), language.Key + " has every text");
+            Check(english.Keys.All(k => table.ContainsKey(k) && table[k] != "" && Slots(table[k]) == Slots(english[k])),
+                language.Key + " keeps every {0} placeholder");
+        }
+        Lang.Set("ru");
+        Lang.Set("de");
+        Lang.Load();
+        Check(Lang.Code == "de" && Find("gamemode").Name == Lang.Table("de")["gamemode.name"], "chosen language is remembered");
 
         foreach (var tweak in Catalog.System())
         {

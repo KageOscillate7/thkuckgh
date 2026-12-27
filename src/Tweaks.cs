@@ -94,7 +94,7 @@ namespace PCTweaker
             return new RegValue { Path = path, Name = name, Target = target };
         }
 
-        public static RegistryTweak Named(string id, string gain, params Setting[] values)
+        static RegistryTweak Named(string id, string gain, params Setting[] values)
         {
             return new RegistryTweak
             {
@@ -226,7 +226,7 @@ namespace PCTweaker
             return int.TryParse(value as string, out number) ? number : fallback;
         }
 
-        public static List<Tweak> InGames() { return Available(Games.Find(DisplayTweak.FastestRefreshRate())); }
+        public static List<RegistryTweak> InGames() { return Games.Find(DisplayTweak.FastestRefreshRate()); }
 
         public static List<Tweak> Background()
         {

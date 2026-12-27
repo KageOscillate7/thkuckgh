@@ -161,12 +161,7 @@ static class Tests
         File.WriteAllText(video, dota);
         File.WriteAllText(convars, engine);
 
-        Func<string, RegistryTweak> game = id =>
-        {
-            var tweak = Games.Find(144).Single(t => t.Id == id);
-            tweak.Values = tweak.Values.Where(v => v.Exists).ToArray();
-            return tweak;
-        };
+        Func<string, RegistryTweak> game = id => Games.Find(144).Single(t => t.Id == id);
         var ids = Games.Find(144).Select(t => t.Id).ToList();
         foreach (string id in ids)
         {
@@ -190,13 +185,15 @@ static class Tests
 
         File.WriteAllText(convars, engine.Replace("120.000000", "240"));
         File.WriteAllText(video, dota.Replace("mat_vsync\"\t\t\"1", "mat_vsync\"\t\t\"0"));
-        Check(game("dotafps").IsApplied, "a higher FPS limit is left alone");
+        game("dota").Apply();
+        Check(File.ReadAllText(convars).Contains("\"240\""), "a higher FPS limit is left alone");
+        game("dota").Undo();
 
         File.WriteAllText(video, dota);
-        game("dotareflex").Apply();
+        game("dota").Apply();
         File.WriteAllText(video, File.ReadAllText(video).Replace("r_low_latency\"\t\t\"1", "r_low_latency\"\t\t\"0"));
-        game("dotareflex").Undo();
-        Check(File.ReadAllText(video) == dota && !game("dotareflex").CanUndo, "undo keeps what the player changed in the game");
+        game("dota").Undo();
+        Check(File.ReadAllText(video) == dota && !game("dota").CanUndo, "undo keeps what the player changed in the game");
 
         string self = System.Diagnostics.Process.GetCurrentProcess().ProcessName;
         var running = new GameFile(video, self, new GameOption { Key = "setting.r_ssao", Target = "false" });

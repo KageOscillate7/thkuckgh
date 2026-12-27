@@ -1,6 +1,6 @@
 @echo off
 rem Uses the C# compiler that ships with Windows; nothing to install.
 cd /d "%~dp0"
-"%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /out:PCTweaker.exe /r:System.Management.dll src\*.cs
+"%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /win32icon:assets\app.ico /resource:assets\app.ico,app.ico /out:PCTweaker.exe /r:System.Management.dll src\*.cs
 if errorlevel 1 (echo Build failed.) else (echo Built PCTweaker.exe)
 pause

@@ -13,6 +13,7 @@ namespace PCTweaker
         public static readonly Color Back = Color.FromArgb(16, 17, 20);
         public static readonly Color Surface = Color.FromArgb(24, 26, 31);
         public static readonly Color Hover = Color.FromArgb(31, 34, 40);
+        public static readonly Color Tile = Color.FromArgb(37, 42, 56);
         public static readonly Color Border = Color.FromArgb(46, 50, 58);
         public static readonly Color Text = Color.FromArgb(236, 237, 239);
         public static readonly Color Muted = Color.FromArgb(150, 155, 165);
@@ -94,6 +95,7 @@ namespace PCTweaker
     class FlatButton : Button
     {
         public bool Arrow;
+        public string Glyph = "";
         bool primary, hover;
 
         public bool Primary
@@ -106,7 +108,7 @@ namespace PCTweaker
 
         public void Fit()
         {
-            Size = new Size(TextRenderer.MeasureText(Text, Font).Width + Theme.Px(Arrow ? 42 : 28), Theme.Px(34));
+            Size = new Size(TextRenderer.MeasureText(Text, Font).Width + Theme.Px((Arrow ? 42 : 28) + (Glyph == "" ? 0 : 22)), Theme.Px(34));
         }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; base.OnMouseEnter(e); Invalidate(); }
@@ -120,8 +122,11 @@ namespace PCTweaker
             Color border = Focused && ShowFocusCues ? Theme.Text : filled ? fill : Theme.Border;
             e.Graphics.Clear(Parent.BackColor);
             Theme.Box(e.Graphics, ClientRectangle, 7, fill, border);
-            TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(0, 0, Width - Theme.Px(Arrow ? 14 : 0), Height),
-                !Enabled ? Color.FromArgb(105, 110, 120) : filled ? Theme.Back : Theme.Text, Theme.Center);
+            Color text = !Enabled ? Color.FromArgb(105, 110, 120) : filled ? Theme.Back : Theme.Text;
+            int icon = Glyph == "" ? 0 : Theme.Px(22), room = Width - Theme.Px(Arrow ? 14 : 0);
+            int left = (room - icon - TextRenderer.MeasureText(Text, Font).Width) / 2;
+            Icons.Draw(e.Graphics, Glyph, new Rectangle(left + Theme.Px(4), 0, icon, Height), text);
+            TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(icon, 0, room - icon, Height), text, Theme.Center);
             if (!Arrow) return;
             int x = Width - Theme.Px(20), y = Height / 2 - Theme.Px(2), size = Theme.Px(4);
             using (var pen = new Pen(Theme.Muted, Theme.Px(3) / 2f))
@@ -131,13 +136,16 @@ namespace PCTweaker
 
     class NavButton : RadioButton
     {
+        public string Glyph = "";
         bool hover;
+
+        int IconWidth { get { return Glyph == "" ? 0 : Theme.Px(24); } }
 
         public NavButton() { UseMnemonic = false; Font = Theme.Strong; Cursor = Cursors.Hand; }
 
         public void Fit()
         {
-            Size = new Size(Theme.Measure(Text, Font, int.MaxValue).Width + Theme.Px(2), Theme.Px(36));
+            Size = new Size(Theme.Measure(Text, Font, int.MaxValue).Width + IconWidth + Theme.Px(2), Theme.Px(36));
         }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; base.OnMouseEnter(e); Invalidate(); }
@@ -146,7 +154,8 @@ namespace PCTweaker
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.Clear(Parent.BackColor);
-            TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle,
+            Icons.Draw(e.Graphics, Glyph, new Rectangle(0, 0, Theme.Px(18), Height), Checked ? Theme.Accent : hover ? Theme.Text : Theme.Muted);
+            TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(IconWidth, 0, Width - IconWidth, Height),
                 Checked || hover ? Theme.Text : Theme.Muted, Theme.Center | TextFormatFlags.NoPadding);
             if (Checked)
                 using (var brush = new SolidBrush(Theme.Accent))
@@ -179,14 +188,17 @@ namespace PCTweaker
     /// <summary>A card in the list. Derives from CheckBox so keyboard and screen readers keep working.</summary>
     class Row : CheckBox
     {
-        public string Details = "", Status = "", Gain = "";
+        public string Details = "", Status = "", Gain = "", Glyph = "";
+        /// <summary>Shown instead of the glyph. Owned by Icons.</summary>
+        public Image Picture;
         public Color StatusColor = Theme.Muted;
         public bool Selectable = true, OneLineDetails;
         bool hover;
 
         public Row() { UseMnemonic = false; Font = Theme.Body; }
 
-        int TextLeft { get { return Theme.Px(Selectable ? 50 : 18); } }
+        int IconLeft { get { return Theme.Px(Selectable ? 48 : 16); } }
+        int TextLeft { get { return IconLeft + Theme.Px(50); } }
         int SideWidth { get { return Theme.Px(170); } }
         int TextWidth { get { return Width - TextLeft - SideWidth - Theme.Px(36); } }
 
@@ -197,9 +209,21 @@ namespace PCTweaker
             int main = Theme.Measure(Text, Theme.Strong, TextWidth).Height + Theme.Px(3)
                 + (OneLineDetails ? Font.Height : Theme.Measure(Details, Font, TextWidth).Height);
             int side = Theme.Measure(Status, Font, SideWidth).Height + Theme.Px(3) + Theme.Measure(Gain, Font, SideWidth).Height;
-            Height = Math.Max(main, side) + pad * 2;
+            Height = Math.Max(Math.Max(main, side), Theme.Px(36)) + pad * 2;
             AccessibleName = Text + ". " + Status;
             AccessibleDescription = Details;
+        }
+
+        void DrawIcon(Graphics g, Rectangle area)
+        {
+            Theme.Box(g, area, 8, Theme.Tile, Theme.Tile);
+            if (Picture == null) Icons.Draw(g, Glyph, area, Theme.Accent, true);
+            else
+            {
+                area.Inflate(-Theme.Px(6), -Theme.Px(6));
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(Picture, area);
+            }
         }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; base.OnMouseEnter(e); Invalidate(); }
@@ -213,7 +237,8 @@ namespace PCTweaker
             Theme.Box(g, ClientRectangle, 9, hover && Selectable ? Theme.Hover : Theme.Surface,
                 Focused && ShowFocusCues ? Theme.Text : Selectable && Checked ? Theme.Accent : Theme.Surface);
             if (Selectable)
-                Theme.Tick(g, new Rectangle(Theme.Px(17), pad + Theme.Px(1), Theme.Px(18), Theme.Px(18)), Checked);
+                Theme.Tick(g, new Rectangle(Theme.Px(16), pad + Theme.Px(9), Theme.Px(18), Theme.Px(18)), Checked);
+            DrawIcon(g, new Rectangle(IconLeft, pad, Theme.Px(36), Theme.Px(36)));
 
             int nameHeight = Theme.Measure(Text, Theme.Strong, TextWidth).Height;
             TextRenderer.DrawText(g, Text, Theme.Strong, new Rectangle(TextLeft, pad, TextWidth, nameHeight), Theme.Text, Theme.Wrap);

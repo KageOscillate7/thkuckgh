@@ -234,25 +234,26 @@ namespace PCTweaker
                 .Select(file => (Setting)new GameFile(file, Dota, options)).ToArray();
         }
 
+        /// <summary>One tweak per game. A tweak with no values means the game's settings were not found.</summary>
         public static List<RegistryTweak> Find(int refreshRate)
         {
             Func<string, bool> fastEnough = v => Number(v) == 0 || Number(v) >= refreshRate;
             Func<string, bool> reflexOn = v => Number(v) >= 1;
-            var tweaks = new List<RegistryTweak>();
 
+            var fortnite = new List<Setting>();
             string local = UserValue(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders", "Local AppData");
             if (local != null)
             {
                 string file = Path.Combine(local, "FortniteGame", "Saved", "Config", "WindowsClient", "GameUserSettings.ini");
-                tweaks.Add(Catalog.Named("fnmode", "high", new GameFile(file, Fortnite,
+                fortnite.Add(new GameFile(file, Fortnite,
                     Option("D3DRHIPreference", "PreferredFeatureLevel", "es31"),
-                    Option("PerformanceMode", "MeshQuality", "0"))));
-                tweaks.Add(Catalog.Named("fnreflex", "lag", new GameFile(file, Fortnite, Option(Main, "LatencyTweak2", "1", reflexOn))));
+                    Option("PerformanceMode", "MeshQuality", "0")));
+                fortnite.Add(new GameFile(file, Fortnite, Option(Main, "LatencyTweak2", "1", reflexOn)));
                 if (refreshRate > 0)
-                    tweaks.Add(Catalog.Named("fnfps", "smoother", new GameFile(file, Fortnite,
+                    fortnite.Add(new GameFile(file, Fortnite,
                         Option(Main, "FrameRateLimit", refreshRate + ".000000", fastEnough),
-                        Option(Main, "bUseVSync", "False"))));
-                tweaks.Add(Catalog.Named("fneffects", "medium", new GameFile(file, Fortnite,
+                        Option(Main, "bUseVSync", "False")));
+                fortnite.Add(new GameFile(file, Fortnite,
                     Option(Main, "bShowGrass", "False"),
                     Option(Main, "bMotionBlur", "False"),
                     Option(Main, "bUseNanite", "False"),
@@ -261,15 +262,17 @@ namespace PCTweaker
                     Option(Scalability, "sg.ReflectionQuality", "0"),
                     Option(Scalability, "sg.PostProcessQuality", "0"),
                     Option(Scalability, "sg.EffectsQuality", "0"),
-                    Option(Scalability, "sg.FoliageQuality", "0"))));
+                    Option(Scalability, "sg.FoliageQuality", "0")));
             }
 
+            var dota = new List<Setting>();
             if (refreshRate > 0)
-                tweaks.Add(Catalog.Named("dotafps", "smoother",
-                    DotaFiles("machine_convars.vcfg", Option(null, "fps_max", refreshRate.ToString(), fastEnough))
-                        .Concat(DotaFiles("video.txt", Video("mat_vsync", "0"))).ToArray()));
-            tweaks.Add(Catalog.Named("dotareflex", "lag", DotaFiles("video.txt", Video("r_low_latency", "1", reflexOn))));
-            tweaks.Add(Catalog.Named("dotaeffects", "medium", DotaFiles("video.txt",
+            {
+                dota.AddRange(DotaFiles("machine_convars.vcfg", Option(null, "fps_max", refreshRate.ToString(), fastEnough)));
+                dota.AddRange(DotaFiles("video.txt", Video("mat_vsync", "0")));
+            }
+            dota.AddRange(DotaFiles("video.txt", Video("r_low_latency", "1", reflexOn)));
+            dota.AddRange(DotaFiles("video.txt",
                 // Without this the game uses its quality slider and ignores the options below.
                 Video("useadvanced", "1"),
                 Video("r_ssao", "false"),
@@ -282,8 +285,18 @@ namespace PCTweaker
                 Video("r_depth_of_field", "0"),
                 Video("dota_ambient_creatures", "false"),
                 Video("dota_ambient_cloth", "false"),
-                Video("dota_portrait_animate", "false"))));
-            return tweaks;
+                Video("dota_portrait_animate", "false")));
+
+            return new List<RegistryTweak> { Game("fortnite", fortnite), Game("dota", dota) };
+        }
+
+        static RegistryTweak Game(string id, IEnumerable<Setting> values)
+        {
+            return new RegistryTweak
+            {
+                Id = id, Name = Lang.T(id + ".name"), Details = Lang.T(id + ".text"),
+                Values = values.Where(v => v.Exists).ToArray()
+            };
         }
     }
 }

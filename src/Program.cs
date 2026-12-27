@@ -12,7 +12,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("PC Tweaker")]
-[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
 
 namespace PCTweaker
 {
@@ -69,10 +69,12 @@ namespace PCTweaker
     class MainForm : Form
     {
         static readonly string[] Pages = { "tweaks", "games", "background", "startup", "manual" };
-        const int StartupPage = 3, ManualPage = 4;
+        const int GamesPage = 1, StartupPage = 3, ManualPage = 4;
 
         readonly RowList[] lists = Pages.Select(p => new RowList { Visible = false }).ToArray();
         readonly NavButton[] nav = Pages.Select(p => new NavButton()).ToArray();
+        readonly GameCard[] games = { new GameCard { Visible = false }, new GameCard { Visible = false } };
+        readonly PictureBox logo = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom };
         readonly Label title = new Label { Text = "PC Tweaker", Font = Theme.Title, AutoSize = true };
         readonly Label hint = new Label { ForeColor = Theme.Muted, UseMnemonic = false };
         readonly FlatButton language = new FlatButton { Arrow = true };
@@ -93,6 +95,9 @@ namespace PCTweaker
             MinimumSize = new Size(Math.Min(Width, Theme.Px(800)), Math.Min(Height, Theme.Px(460)));
             StartPosition = FormStartPosition.CenterScreen;
 
+            Icon = Icons.App(Theme.Px(32));
+            using (var icon = Icons.App(64)) logo.Image = icon.ToBitmap();
+            Controls.Add(logo);
             Controls.Add(title);
             for (int i = 0; i < nav.Length; i++)
             {
@@ -103,12 +108,19 @@ namespace PCTweaker
             Controls.Add(language);
             Controls.Add(hint);
             Controls.AddRange(lists);
+            Controls.AddRange(games);
             Controls.AddRange(new Control[] { restorePoint, refresh, undo, apply });
 
             apply.Click += delegate { Run(true); };
             undo.Click += delegate { Run(false); };
             refresh.Click += delegate { Reload(true); };
             language.Click += delegate { ShowLanguages(); };
+            foreach (var card in games)
+            {
+                var game = card;
+                card.Optimize.Click += delegate { RunGame(game, true); };
+                card.Undo.Click += delegate { RunGame(game, false); };
+            }
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -126,8 +138,17 @@ namespace PCTweaker
 
         void Translate()
         {
-            for (int i = 0; i < nav.Length; i++) { nav[i].Text = Lang.T("tab." + Pages[i]); nav[i].Fit(); }
+            for (int i = 0; i < nav.Length; i++) 
+            {
+                nav[i].Text = Lang.T("tab." + Pages[i]);
+                nav[i].Glyph = Icons.Glyph(Pages[i]);
+                nav[i].Fit();
+            }
             language.Text = Lang.Name;
+            language.Glyph = Icons.Glyph("language");
+            apply.Glyph = Icons.Glyph("apply");
+            undo.Glyph = Icons.Glyph("undo");
+            refresh.Glyph = Icons.Glyph("reload");
             apply.Text = Lang.T("btn.apply");
             undo.Text = Lang.T("btn.undo");
             refresh.Text = Lang.T("btn.refresh");
@@ -160,8 +181,10 @@ namespace PCTweaker
         {
             page = index;
             for (int i = 0; i < lists.Length; i++) lists[i].Visible = i == page;
+            foreach (var card in games) card.Visible = page == GamesPage;
+            if (page == GamesPage) ReloadGames();
             hint.Text = Lang.T("hint." + Pages[page]);
-            apply.Visible = undo.Visible = refresh.Visible = restorePoint.Visible = page != ManualPage;
+            apply.Visible = undo.Visible = refresh.Visible = restorePoint.Visible = HasFooter;
             UpdateButtons();
             PerformLayout();
         }
@@ -170,7 +193,8 @@ namespace PCTweaker
         {
             base.OnLayout(e);
             int pad = Theme.Px(28), gap = Theme.Px(8), width = ClientSize.Width - pad * 2;
-            title.Location = new Point(pad - Theme.Px(4), Theme.Px(20));
+            logo.SetBounds(pad, Theme.Px(20), Theme.Px(32), Theme.Px(32));
+            title.Location = new Point(logo.Right + Theme.Px(8), Theme.Px(21));
             language.Location = new Point(pad + width - language.Width, Theme.Px(20));
 
             int x = pad;
@@ -183,9 +207,13 @@ namespace PCTweaker
                 Theme.Measure(hint.Text, Theme.Body, width - Theme.Px(8)).Height + Theme.Px(4));
 
             int footer = ClientSize.Height - Theme.Px(54), top = hint.Bottom + Theme.Px(10);
-            int bottom = page == ManualPage ? ClientSize.Height - Theme.Px(20) : footer - Theme.Px(14);
+            int bottom = HasFooter ? footer - Theme.Px(14) : ClientSize.Height - Theme.Px(20);
             // The scrollbar gutter sits in the margin so cards line up with everything else.
             foreach (var list in lists) list.SetBounds(pad, top, width + Theme.Px(14), Math.Max(0, bottom - top));
+
+            int card = (width - Theme.Px(16)) / 2;
+            for (int i = 0; i < games.Length; i++)
+                games[i].SetBounds(pad + i * (card + Theme.Px(16)), top, card, Math.Max(0, Math.Min(bottom - top, Theme.Px(470))));
 
             restorePoint.Location = new Point(pad, footer);
             x = pad + width;
@@ -197,10 +225,30 @@ namespace PCTweaker
             }
         }
 
+        bool HasFooter { get { return page != ManualPage && page != GamesPage; } }
+
+        void ReloadGames()
+        {
+            var tweaks = Catalog.InGames();
+            for (int i = 0; i < games.Length; i++) games[i].Set(tweaks[i]);
+        }
+
+        void RunGame(GameCard card, bool optimizing)
+        {
+            string message;
+            try
+            {
+                if (optimizing) card.Tweak.Apply(); else card.Tweak.Undo();
+                message = Lang.T(optimizing ? "msg.gamedone" : "msg.gameundone", card.Tweak.Name);
+            }
+            catch (Exception error) { message = card.Tweak.Name + ": " + error.Message; }
+            ReloadGames();
+            Dialog.Show(this, s => message, Lang.T("btn.ok"), null, 0);
+        }
+
         void Reload(bool keepTicks)
         {
             Fill(lists[0], Catalog.System(), keepTicks);
-            Fill(lists[1], Catalog.InGames(), keepTicks);
             Fill(lists[2], Catalog.Background(), keepTicks);
             Fill(lists[StartupPage], Catalog.Startup(), keepTicks);
             UpdateButtons();
@@ -216,7 +264,8 @@ namespace PCTweaker
                 {
                     Text = tweak.Name, Gain = tweak.Gain, Tag = tweak, Checked = ticked.Contains(tweak.Id),
                     Details = tweak.Details + (tweak.NeedsRestart ? " " + Lang.T("note.restart") : ""),
-                    OneLineDetails = list == lists[StartupPage]
+                    OneLineDetails = list == lists[StartupPage], Glyph = Icons.Glyph(tweak.Id),
+                    Picture = list == lists[StartupPage] ? Icons.FromFile(Icons.Program(tweak.Details), Theme.Px(32)) : null
                 };
                 try
                 {
@@ -237,7 +286,7 @@ namespace PCTweaker
 
         void UpdateButtons()
         {
-            apply.Enabled = undo.Enabled = page != ManualPage && lists[page].Rows.Any(r => r.Checked);
+            apply.Enabled = undo.Enabled = HasFooter && lists[page].Rows.Any(r => r.Checked);
         }
 
         void Run(bool applying)
@@ -371,6 +420,7 @@ namespace PCTweaker
             return new Row
             {
                 Text = Lang.T(id + ".name"), Details = Lang.T(id + ".text"), Gain = Lang.T("gain." + gain), Status = status,
+                Glyph = Icons.Glyph(id), Picture = id == "dotavulkan" ? Icons.Game("dota", Theme.Px(32)) : id == "fnstutter" ? Icons.Game("fortnite", Theme.Px(32)) : null,
                 StatusColor = problem ? Theme.Warn : Theme.Text, Selectable = false, AutoCheck = false, TabStop = false,
                 AccessibleRole = AccessibleRole.StaticText
             };

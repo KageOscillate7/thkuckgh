@@ -16,7 +16,7 @@ compile() {
         -r:mscorlib.dll,System.dll,System.Core.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Management.dll "$@"
 }
 
-compile -target:winexe -out:PCTweaker.exe src/*.cs
+compile -target:winexe -win32icon:assets/app.ico -resource:assets/app.ico,app.ico -out:PCTweaker.exe src/*.cs
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 compile -out:"$tmp/tests.exe" src/Tweaks.cs src/Settings.cs src/Power.cs src/GameFile.cs src/Checks.cs src/Display.cs src/Lang*.cs tests/Tests.cs

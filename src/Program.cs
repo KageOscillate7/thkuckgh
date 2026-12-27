@@ -12,7 +12,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("PC Tweaker")]
-[assembly: AssemblyVersion("1.3.1.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
 
 namespace PCTweaker
 {
@@ -68,8 +68,8 @@ namespace PCTweaker
 
     class MainForm : Form
     {
-        static readonly string[] Pages = { "tweaks", "background", "startup", "manual" };
-        const int StartupPage = 2, ManualPage = 3;
+        static readonly string[] Pages = { "tweaks", "games", "background", "startup", "manual" };
+        const int StartupPage = 3, ManualPage = 4;
 
         readonly RowList[] lists = Pages.Select(p => new RowList { Visible = false }).ToArray();
         readonly NavButton[] nav = Pages.Select(p => new NavButton()).ToArray();
@@ -200,7 +200,8 @@ namespace PCTweaker
         void Reload(bool keepTicks)
         {
             Fill(lists[0], Catalog.System(), keepTicks);
-            Fill(lists[1], Catalog.Background(), keepTicks);
+            Fill(lists[1], Catalog.InGames(), keepTicks);
+            Fill(lists[2], Catalog.Background(), keepTicks);
             Fill(lists[StartupPage], Catalog.Startup(), keepTicks);
             UpdateButtons();
         }
@@ -308,7 +309,7 @@ namespace PCTweaker
     {
         static int sticks, gigabytes, speed;
         static bool detected;
-        static bool? bar;
+        static bool? bar, secure;
         static long? wired;
         static System.IO.DriveInfo drive;
 
@@ -317,6 +318,7 @@ namespace PCTweaker
             if (detected) return;
             detected = true;
             bar = Checks.ResizableBar();
+            secure = Checks.SecureBoot();
             wired = Checks.WiredSpeed();
             drive = Checks.SystemDrive();
             try
@@ -352,6 +354,9 @@ namespace PCTweaker
                 Step("updates", "reliable"),
                 Step("reflex", "lag"),
                 Step("sqm", "ping"),
+                Step("dotavulkan", "varies"),
+                Step("fnstutter", "stutter"),
+                Step("secureboot", "tournament", secure == null ? unknown : Lang.T(secure.Value ? "check.on" : "check.off")),
                 Step("cpuuv", "cooler"),
                 Step("indexfolders", "stutter"),
                 Step("widgets", "memory"),

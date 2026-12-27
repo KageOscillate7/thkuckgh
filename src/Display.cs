@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
@@ -35,6 +36,12 @@ namespace PCTweaker
             }
             catch (TypeLoadException) { } // no user32 display API under Mono
             return found;
+        }
+
+        /// <summary>Of the connected monitors as they are set now; 0 if unknown.</summary>
+        public static int FastestRefreshRate()
+        {
+            return Find().Cast<DisplayTweak>().Select(d => d.Current().dmDisplayFrequency).DefaultIfEmpty(0).Max();
         }
 
         DevMode Current()

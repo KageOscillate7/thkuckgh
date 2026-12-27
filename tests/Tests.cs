@@ -1,5 +1,7 @@
 using System;
+using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using PCTweaker;
@@ -133,5 +135,73 @@ static class Tests
         var refused = new RegValue { PerUser = true, Path = GameBar, Name = "Refused", Target = 1, Change = v => { throw new UnauthorizedAccessException(); } };
         try { refused.Apply(); } catch (UnauthorizedAccessException) { }
         Check(!refused.HasBackup, "a change Windows refuses leaves nothing to undo");
+        TestGames();
+    }
+
+    static void TestGames()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "pctweaker-games-" + Guid.NewGuid());
+        string fortnite = Path.Combine(root, "FortniteGame", "Saved", "Config", "WindowsClient", "GameUserSettings.ini");
+        string video = Path.Combine(root, "userdata", "1", "570", "local", "cfg", "video.txt");
+        string convars = Path.Combine(Path.GetDirectoryName(video), "machine_convars.vcfg");
+        Directory.CreateDirectory(Path.GetDirectoryName(fortnite));
+        Directory.CreateDirectory(Path.GetDirectoryName(video));
+        Directory.CreateDirectory(Path.Combine(root, "userdata", "2"));
+        const string shell = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders";
+        Write(shell, "Local AppData", root, RegistryValueKind.String);
+        Write(@"Software\Valve\Steam", "SteamPath", root, RegistryValueKind.String);
+
+        string ini = ";METADATA=(Diff=true)\r\n[/Script/FortniteGame.FortGameUserSettings]\r\nbShowGrass=True\r\nName=Игрок\r\n"
+            + "LatencyTweak2=0\r\nFrameRateLimit=60.000000\r\nbUseVSync=True\r\n\r\n[ScalabilityGroups]\r\nsg.ShadowQuality=3\r\n"
+            + "sg.TextureQuality=2\r\n\r\n[D3DRHIPreference]\r\nPreferredFeatureLevel=sm6\r\n";
+        string dota = "\"video.cfg\"\r\n{\r\n\t\"setting.r_ssao\"\t\t\"true\"\r\n\t\"setting.dota_cheap_water\"\t\t\"0\"\r\n"
+            + "\t\"setting.useadvanced\"\t\t\"0\"\r\n\t\"setting.mat_vsync\"\t\t\"1\"\r\n\t\"setting.r_low_latency\"\t\t\"0\"\r\n}\r\n";
+        string engine = "\"config\"\r\n{\r\n\t\"fps_max\"\t\t\"120.000000\"\r\n\t\"fps_max_ui\"\t\t\"0\"\r\n}\r\n";
+        File.WriteAllText(fortnite, ini, Encoding.Unicode);
+        File.WriteAllText(video, dota);
+        File.WriteAllText(convars, engine);
+
+        Func<string, RegistryTweak> game = id =>
+        {
+            var tweak = Games.Find(144).Single(t => t.Id == id);
+            tweak.Values = tweak.Values.Where(v => v.Exists).ToArray();
+            return tweak;
+        };
+        var ids = Games.Find(144).Select(t => t.Id).ToList();
+        foreach (string id in ids)
+        {
+            Check(!game(id).IsApplied, id + " starts unapplied");
+            game(id).Apply();
+            Check(game(id).IsApplied && game(id).CanUndo, id + " applies");
+        }
+        string changed = File.ReadAllText(fortnite, Encoding.Unicode);
+        Check(changed.Contains("FrameRateLimit=144.000000\r\n") && changed.Contains("[PerformanceMode]\r\nMeshQuality=0\r\n")
+            && changed.Contains("Name=Игрок\r\n") && changed.Contains("sg.TextureQuality=2\r\n"), "Fortnite file is changed correctly");
+        string changedVideo = File.ReadAllText(video);
+        Check(changedVideo.Contains("\"setting.r_ssao\"\t\t\"false\"\r\n") && changedVideo.Contains("\"setting.dota_cheap_water\"\t\t\"1\"")
+            && !changedVideo.Contains("r_grass_quality"), "Dota file keeps its own style and gains no options");
+        Check(File.ReadAllText(convars).Contains("\"fps_max\"\t\t\"144\"\r\n\t\"fps_max_ui\"\t\t\"0\""), "only the in-game FPS limit changes");
+
+        foreach (string id in ids) game(id).Undo();
+        Check(File.ReadAllText(video) == dota && File.ReadAllText(convars) == engine, "Dota files are restored exactly");
+        string restored = File.ReadAllText(fortnite, Encoding.Unicode);
+        Check(restored.Contains("LatencyTweak2=0\r\n") && restored.Contains("sg.ShadowQuality=3\r\n") && !restored.Contains("MeshQuality")
+            && !restored.Contains("bMotionBlur") && restored.StartsWith(ini.Substring(0, 60)), "Fortnite file is restored");
+
+        File.WriteAllText(convars, engine.Replace("120.000000", "240"));
+        File.WriteAllText(video, dota.Replace("mat_vsync\"\t\t\"1", "mat_vsync\"\t\t\"0"));
+        Check(game("dotafps").IsApplied, "a higher FPS limit is left alone");
+
+        File.WriteAllText(video, dota);
+        game("dotareflex").Apply();
+        File.WriteAllText(video, File.ReadAllText(video).Replace("r_low_latency\"\t\t\"1", "r_low_latency\"\t\t\"0"));
+        game("dotareflex").Undo();
+        Check(File.ReadAllText(video) == dota && !game("dotareflex").CanUndo, "undo keeps what the player changed in the game");
+
+        string self = System.Diagnostics.Process.GetCurrentProcess().ProcessName;
+        var running = new GameFile(video, self, new GameOption { Key = "setting.r_ssao", Target = "false" });
+        try { running.Apply(); } catch (InvalidOperationException) { }
+        Check(File.ReadAllText(video) == dota && !running.HasBackup, "nothing changes while the game runs");
+        Directory.Delete(root, true);
     }
 }

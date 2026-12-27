@@ -7,6 +7,7 @@ A small Windows 10/11 app that applies gaming and background tweaks and can undo
 3. Tick what you want and click **Apply**. **Undo** restores the original values.
 
 - **Tweaks:** refresh rate, background recording, Game Mode, GPU scheduling, windowed games, power throttling, mouse acceleration, Sticky Keys, transparency, animations, menu delay, and Memory Integrity (weakens security, not recommended).
+- **Games:** Fortnite (Performance Mode and low meshes, Reflex, FPS limit, effects) and Dota 2 (FPS limit, Reflex, costly effects, for every Steam account on the PC). It edits only the settings files behind the games' own video menus, never game programs, and only while the game is closed.
 - **Background:** search indexing, telemetry, compatibility scan, Windows AI service, File Explorer preloading, Store apps and their updates, Edge, web search, update sharing, activity history, maps, location, printing, network card and USB/PCIe power saving, Fast Startup, driver updates, reminders and Windows suggestions.
 - **Startup apps:** stop apps from opening with Windows.
 - **Do it yourself:** steps that belong in Windows Settings, the BIOS, a game, the router or the hardware. Problems the app can detect come first in orange: a single RAM stick, Resizable BAR off (NVIDIA), a 100 Mbps network link and a nearly full Windows drive.
@@ -30,5 +31,7 @@ Developers: `./build.sh` builds and runs the tests with Mono.
 | `NetworkThrottlingIndex`, `SystemResponsiveness`, TCP tweaks | [No reliable gain](https://gamerent.com.ua/en/guides/windows-gaming-tweaks-what-works) |
 | Disabling Defender, Windows Update or the page file | Security and stability risk |
 | Widgets switch | [Windows blocks programs from changing it](https://kb.omnissa.com/s/article/6001577), so it is under Do it yourself |
+| Dota 2 `-novid`, `-dx11`, `-map dota`; Fortnite `-USEALLAVAILABLECORES`, `-NOTEXTURESTREAMING`, DirectX 11 | [Undocumented, already the default, or removed](https://novatuned.com/games/dota-2), [same for Fortnite](https://novatuned.com/games/fortnite) |
+| Fortnite `Engine.ini` commands | [Reported to be ignored by the game](https://fortnitenerds.com/hardware/gameusersettings-ini-optimization/) |
 | Native NVMe driver | [Microsoft blocked the registry switch](https://www.tomshardware.com/software/windows/microsoft-blocks-the-registry-hack-trick-that-unlocked-native-nvme-performance-on-windows-11); [official support is coming](https://www.tomshardware.com/pc-components/ssds/microsoft-to-bring-native-nvme-driver-to-windows-11-dramatically-improving-ssd-performance-and-reducing-cpu-usage-new-driver-ships-alongside-improvements-for-slc-drives-to-windows-insiders) |
 | Network interrupt moderation off, TCP BBR2 | [Measured worse](https://latence.app/en/benchmarks/ethernet) |

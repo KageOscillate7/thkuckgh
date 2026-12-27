@@ -47,6 +47,15 @@ namespace PCTweaker
             catch (NetworkInformationException) { return null; }
         }
 
+        public static bool? SecureBoot()
+        {
+            using (var key = Reg.Machine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\SecureBoot\State"))
+            {
+                object on = key == null ? null : key.GetValue("UEFISecureBootEnabled");
+                return on is int ? (int)on == 1 : (bool?)null;
+            }
+        }
+
         public static DriveInfo SystemDrive()
         {
             try

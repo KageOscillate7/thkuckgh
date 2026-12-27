@@ -180,7 +180,7 @@ namespace PCTweaker
         void ShowPage(int index)
         {
             page = index;
-            for (int i = 0; i < lists.Length; i++) lists[i].Visible = i == page;
+            for (int i = 0; i < lists.Length; i++) lists[i].Visible = i == page && i != GamesPage;
             foreach (var card in games) card.Visible = page == GamesPage;
             if (page == GamesPage) ReloadGames();
             hint.Text = Lang.T("hint." + Pages[page]);

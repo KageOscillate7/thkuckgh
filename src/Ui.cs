@@ -125,7 +125,7 @@ namespace PCTweaker
             Color text = !Enabled ? Color.FromArgb(105, 110, 120) : filled ? Theme.Back : Theme.Text;
             int icon = Glyph == "" ? 0 : Theme.Px(22), room = Width - Theme.Px(Arrow ? 14 : 0);
             int left = (room - icon - TextRenderer.MeasureText(Text, Font).Width) / 2;
-            Icons.Draw(e.Graphics, Glyph, new Rectangle(left + Theme.Px(4), 0, icon, Height), text);
+            Icons.Draw(e.Graphics, Glyph, new Rectangle(left - Theme.Px(1), 0, icon, Height), text);
             TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(icon, 0, room - icon, Height), text, Theme.Center);
             if (!Arrow) return;
             int x = Width - Theme.Px(20), y = Height / 2 - Theme.Px(2), size = Theme.Px(4);

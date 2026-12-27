@@ -19,5 +19,5 @@ compile() {
 compile -target:winexe -out:PCTweaker.exe src/*.cs
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-compile -out:"$tmp/tests.exe" src/Tweaks.cs src/Display.cs src/Lang*.cs tests/Tests.cs
+compile -out:"$tmp/tests.exe" src/Tweaks.cs src/Settings.cs src/Display.cs src/Lang*.cs tests/Tests.cs
 MONO_REGISTRY_PATH="$tmp/machine" HOME="$tmp" mono "$tmp/tests.exe"

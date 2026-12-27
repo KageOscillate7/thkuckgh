@@ -28,7 +28,7 @@ static class Tests
         using (var key = Registry.CurrentUser.CreateSubKey(path)) key.SetValue(name, value, kind);
     }
 
-    static Tweak Find(string id) { return Catalog.System().Concat(Catalog.Startup()).Single(t => t.Id == id); }
+    static Tweak Find(string id) { return Catalog.System().Concat(Catalog.Background()).Concat(Catalog.Startup()).Single(t => t.Id == id); }
 
     static string Slots(string text)
     {
@@ -57,7 +57,12 @@ static class Tests
         Lang.Load();
         Check(Lang.Code == "de" && Find("gamemode").Name == Lang.Table("de")["gamemode.name"], "chosen language is remembered");
 
-        foreach (var tweak in Catalog.System())
+        Check(Catalog.Background().All(t => t.Id != "printing"), "a service this PC does not have is not offered");
+        foreach (string service in new[] { "WSearch", "DiagTrack", "MapsBroker", "lfsvc", "Spooler", "WSAIFabricSvc" })
+            using (var key = Registry.LocalMachine.CreateSubKey(@"SYSTEM\CurrentControlSet\Services\" + service))
+                key.SetValue("Start", 2, RegistryValueKind.DWord);
+
+        foreach (var tweak in Catalog.System().Concat(Catalog.Background()))
         {
             Check(!tweak.IsApplied && !tweak.CanUndo, tweak.Id + " starts unapplied");
             tweak.Apply();
@@ -93,5 +98,27 @@ static class Tests
         Check(Read(Run, "Chat App") != null, "startup entry itself is kept");
         app.Undo();
         Check(!app.IsApplied && enabled.SequenceEqual((byte[])Read(Approved, "Chat App")), "startup app is restored");
+
+        const string graphics = @"Software\Microsoft\DirectX\UserGpuPreferences", sticky = @"Control Panel\Accessibility\StickyKeys";
+        Write(graphics, "DirectXUserGlobalSettings", "VRROptimizeEnable=0;SwapEffectUpgradeEnable=0;", RegistryValueKind.String);
+        Find("windowed").Apply();
+        Check(Equals(Read(graphics, "DirectXUserGlobalSettings"), "VRROptimizeEnable=0;SwapEffectUpgradeEnable=1;"),
+            "windowed games keeps the other graphics settings");
+        Find("windowed").Undo();
+        Check(Equals(Read(graphics, "DirectXUserGlobalSettings"), "VRROptimizeEnable=0;SwapEffectUpgradeEnable=0;"),
+            "windowed games is restored");
+
+        Write(sticky, "Flags", "511", RegistryValueKind.String);
+        Find("sticky").Apply();
+        Check(Equals(Read(sticky, "Flags"), "507"), "sticky keys only loses its shortcut");
+        Write(sticky, "Flags", "26", RegistryValueKind.String);
+        Check(Find("sticky").IsApplied, "sticky keys shortcut already off is recognised");
+
+        const string ai = @"SYSTEM\CurrentControlSet\Services\WSAIFabricSvc";
+        Find("ai").Apply();
+        using (var key = Registry.LocalMachine.OpenSubKey(ai))
+            Check(Equals(key.GetValue("Start"), 3), "AI service can still start on demand");
+        using (var key = Registry.LocalMachine.CreateSubKey(ai)) key.SetValue("Start", 4, RegistryValueKind.DWord);
+        Check(Find("ai").IsApplied, "a service the user turned off stays off");
     }
 }

@@ -12,7 +12,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("PC Tweaker")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 namespace PCTweaker
 {
@@ -68,7 +68,8 @@ namespace PCTweaker
 
     class MainForm : Form
     {
-        static readonly string[] Pages = { "tweaks", "startup", "manual" };
+        static readonly string[] Pages = { "tweaks", "background", "startup", "manual" };
+        const int StartupPage = 2, ManualPage = 3;
 
         readonly RowList[] lists = Pages.Select(p => new RowList { Visible = false }).ToArray();
         readonly NavButton[] nav = Pages.Select(p => new NavButton()).ToArray();
@@ -133,7 +134,7 @@ namespace PCTweaker
             restorePoint.Text = Lang.T("btn.restore");
             foreach (var button in new[] { language, apply, undo, refresh }) button.Fit();
             restorePoint.Fit();
-            lists[2].SetRows(Manual.Steps());
+            lists[ManualPage].SetRows(Manual.Steps());
             Reload(true);
             ShowPage(page);
         }
@@ -160,7 +161,7 @@ namespace PCTweaker
             page = index;
             for (int i = 0; i < lists.Length; i++) lists[i].Visible = i == page;
             hint.Text = Lang.T("hint." + Pages[page]);
-            apply.Visible = undo.Visible = refresh.Visible = restorePoint.Visible = page != 2;
+            apply.Visible = undo.Visible = refresh.Visible = restorePoint.Visible = page != ManualPage;
             UpdateButtons();
             PerformLayout();
         }
@@ -182,7 +183,7 @@ namespace PCTweaker
                 Theme.Measure(hint.Text, Theme.Body, width - Theme.Px(8)).Height + Theme.Px(4));
 
             int footer = ClientSize.Height - Theme.Px(54), top = hint.Bottom + Theme.Px(10);
-            int bottom = page == 2 ? ClientSize.Height - Theme.Px(20) : footer - Theme.Px(14);
+            int bottom = page == ManualPage ? ClientSize.Height - Theme.Px(20) : footer - Theme.Px(14);
             // The scrollbar gutter sits in the margin so cards line up with everything else.
             foreach (var list in lists) list.SetBounds(pad, top, width + Theme.Px(14), Math.Max(0, bottom - top));
 
@@ -199,7 +200,8 @@ namespace PCTweaker
         void Reload(bool keepTicks)
         {
             Fill(lists[0], Catalog.System(), keepTicks);
-            Fill(lists[1], Catalog.Startup(), keepTicks);
+            Fill(lists[1], Catalog.Background(), keepTicks);
+            Fill(lists[StartupPage], Catalog.Startup(), keepTicks);
             UpdateButtons();
         }
 
@@ -213,7 +215,7 @@ namespace PCTweaker
                 {
                     Text = tweak.Name, Gain = tweak.Gain, Tag = tweak, Checked = ticked.Contains(tweak.Id),
                     Details = tweak.Details + (tweak.NeedsRestart ? " " + Lang.T("note.restart") : ""),
-                    OneLineDetails = list == lists[1]
+                    OneLineDetails = list == lists[StartupPage]
                 };
                 try
                 {
@@ -234,7 +236,7 @@ namespace PCTweaker
 
         void UpdateButtons()
         {
-            apply.Enabled = undo.Enabled = page != 2 && lists[page].Rows.Any(r => r.Checked);
+            apply.Enabled = undo.Enabled = page != ManualPage && lists[page].Rows.Any(r => r.Checked);
         }
 
         void Run(bool applying)
@@ -341,6 +343,7 @@ namespace PCTweaker
                 Step("reflex", "lag", ""),
                 Step("sqm", "ping", ""),
                 Step("cpuuv", "cooler", ""),
+                Step("indexfolders", "stutter", ""),
                 Step("uninstall", "tidier", "")
             };
         }

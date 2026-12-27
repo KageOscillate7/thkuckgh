@@ -68,64 +68,9 @@ namespace PCTweaker
         public static string UserId = "";
     }
 
-    public class RegValue
-    {
-        public bool PerUser;
-        public string Path, Name;
-        public object Target;
-        public RegistryValueKind Kind = RegistryValueKind.DWord;
-        public Func<object, bool> Matches;
-
-        RegistryKey Hive { get { return PerUser ? Reg.User : Reg.Machine; } }
-
-        string BackupId
-        {
-            get { return (PerUser ? "User_" + Reg.UserId : "Machine") + "_" + Path + "_" + Name; }
-        }
-
-        public bool HasBackup { get { return Backup.Exists(BackupId); } }
-
-        public bool IsApplied
-        {
-            get
-            {
-                using (var key = Hive.OpenSubKey(Path))
-                {
-                    object current = key == null ? null : key.GetValue(Name);
-                    return Matches != null ? Matches(current) : Equals(current, Target);
-                }
-            }
-        }
-
-        public void Apply()
-        {
-            if (IsApplied) return;
-            using (var key = Hive.CreateSubKey(Path))
-            {
-                object current = key.GetValue(Name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
-                Backup.Save(BackupId, current, current == null ? Kind : key.GetValueKind(Name));
-                key.SetValue(Name, Target, Kind);
-            }
-        }
-
-        public void Undo()
-        {
-            if (!HasBackup) return;
-            object original;
-            RegistryValueKind kind;
-            bool existed = Backup.Load(BackupId, out original, out kind);
-            using (var key = Hive.CreateSubKey(Path))
-            {
-                if (existed) key.SetValue(Name, original, kind);
-                else key.DeleteValue(Name, false);
-            }
-            Backup.Delete(BackupId);
-        }
-    }
-
     public class RegistryTweak : Tweak
     {
-        public RegValue[] Values;
+        public Setting[] Values;
         public string AppliedText = Lang.T("status.applied"), NotAppliedText = Lang.T("status.notapplied");
 
         public override bool IsApplied { get { return Values.All(v => v.IsApplied); } }
@@ -149,7 +94,7 @@ namespace PCTweaker
             return new RegValue { Path = path, Name = name, Target = target };
         }
 
-        static RegistryTweak Named(string id, string gain, params RegValue[] values)
+        static RegistryTweak Named(string id, string gain, params Setting[] values)
         {
             return new RegistryTweak
             {
@@ -158,33 +103,153 @@ namespace PCTweaker
             };
         }
 
+        static RegValue UserText(string path, string name, string target)
+        {
+            return new RegValue { PerUser = true, Path = path, Name = name, Target = target, Kind = RegistryValueKind.String };
+        }
+
+        /// <summary>Start type 3 lets Windows start the service when something needs it; 4 never lets it start.</summary>
+        static RegValue Service(string name, int start)
+        {
+            return new RegValue
+            {
+                Path = @"SYSTEM\CurrentControlSet\Services\" + name, Name = "Start", Target = start, KeyMustExist = true,
+                Matches = v => v is int && (int)v >= start
+            };
+        }
+
+        static RegistryTweak Restart(RegistryTweak tweak)
+        {
+            tweak.NeedsRestart = true;
+            return tweak;
+        }
+
+        static bool Windows11
+        {
+            get
+            {
+                using (var key = Reg.Machine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
+                {
+                    int build;
+                    return key == null || !int.TryParse(key.GetValue("CurrentBuildNumber") as string, out build) || build >= 22000;
+                }
+            }
+        }
+
+        /// <summary>Drops whatever this Windows version does not have.</summary>
+        static List<Tweak> Available(IEnumerable<RegistryTweak> tweaks)
+        {
+            var available = new List<Tweak>();
+            foreach (var tweak in tweaks)
+            {
+                tweak.Values = tweak.Values.Where(v => v.Exists).ToArray();
+                if (tweak.Values.Length > 0) available.Add(tweak);
+            }
+            return available;
+        }
+
         public static List<Tweak> System()
         {
-            const string content = CurrentVersion + "ContentDeliveryManager";
-            var tweaks = new List<Tweak>();
-            tweaks.AddRange(DisplayTweak.Find());
+            const string explorer = CurrentVersion + @"Explorer\Advanced";
+            var tweaks = new List<RegistryTweak>();
             tweaks.Add(Named("recording", "medium",
                 User(@"System\GameConfigStore", "GameDVR_Enabled", 0),
                 User(CurrentVersion + "GameDVR", "AppCaptureEnabled", 0),
                 User(CurrentVersion + "GameDVR", "HistoricalCaptureEnabled", 0)));
             tweaks.Add(Named("gamemode", "small", User(@"Software\Microsoft\GameBar", "AutoGameModeEnabled", 1)));
+            tweaks.Add(Restart(Named("hags", "small",
+                Machine(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", 2))));
+            if (Windows11)
+                tweaks.Add(Named("windowed", "lag", new RegValue
+                {
+                    PerUser = true, Path = @"Software\Microsoft\DirectX\UserGpuPreferences", Name = "DirectXUserGlobalSettings",
+                    Kind = RegistryValueKind.String,
+                    // One text value also holds Auto HDR and VRR, for example "VRROptimizeEnable=0;SwapEffectUpgradeEnable=1;".
+                    Matches = v => ("" + v).Split(';').Contains("SwapEffectUpgradeEnable=1"),
+                    Change = v => string.Concat(("" + v).Split(';')
+                        .Where(part => part != "" && !part.StartsWith("SwapEffectUpgradeEnable="))
+                        .Select(part => part + ";")) + "SwapEffectUpgradeEnable=1;"
+                }));
+            tweaks.Add(Restart(Named("throttling", "small",
+                Machine(@"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling", "PowerThrottlingOff", 1))));
+            tweaks.Add(Restart(Named("mouse", "aim",
+                UserText(@"Control Panel\Mouse", "MouseSpeed", "0"),
+                UserText(@"Control Panel\Mouse", "MouseThreshold1", "0"),
+                UserText(@"Control Panel\Mouse", "MouseThreshold2", "0"))));
+            tweaks.Add(Restart(Named("sticky", "interrupt", new RegValue
+            {
+                PerUser = true, Path = @"Control Panel\Accessibility\StickyKeys", Name = "Flags", Kind = RegistryValueKind.String,
+                // Bit 4 is the "press Shift five times" shortcut; 510 is the Windows default.
+                Matches = v => (Number(v, 510) & 4) == 0,
+                Change = v => (Number(v, 510) & ~4).ToString()
+            })));
+            tweaks.Add(Named("transparency", "snappier", User(CurrentVersion + @"Themes\Personalize", "EnableTransparency", 0)));
+            tweaks.Add(Restart(Named("animations", "snappier",
+                UserText(@"Control Panel\Desktop\WindowMetrics", "MinAnimate", "0"),
+                User(explorer, "TaskbarAnimations", 0))));
+            tweaks.Add(Restart(Named("menus", "snappier", new RegValue
+            {
+                PerUser = true, Path = @"Control Panel\Desktop", Name = "MenuShowDelay", Kind = RegistryValueKind.String,
+                Target = "100", Matches = v => Number(v, 400) <= 100
+            })));
 
-            var hags = Named("hags", "small", Machine(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", 2));
-            hags.NeedsRestart = true;
-            tweaks.Add(hags);
-
-            tweaks.Add(Named("suggestions", "tidier",
-                User(content, "SilentInstalledAppsEnabled", 0),
-                User(content, "SystemPaneSuggestionsEnabled", 0),
-                User(content, "SubscribedContent-338388Enabled", 0),
-                User(content, "SubscribedContent-338389Enabled", 0)));
-
-            var hvci = Named("hvci", "percent",
-                Machine(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled", 0));
-            hvci.NeedsRestart = true;
+            var hvci = Restart(Named("hvci", "percent",
+                Machine(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled", 0)));
             hvci.Warning = Lang.T("hvci.warning");
             tweaks.Add(hvci);
-            return tweaks;
+
+            var all = DisplayTweak.Find();
+            all.AddRange(Available(tweaks));
+            return all;
+        }
+
+        static int Number(object value, int fallback)
+        {
+            int number;
+            return int.TryParse(value as string, out number) ? number : fallback;
+        }
+
+        public static List<Tweak> Background()
+        {
+            const string content = CurrentVersion + "ContentDeliveryManager", policies = @"SOFTWARE\Policies\Microsoft\";
+            var tweaks = new List<RegistryTweak>
+            {
+                Restart(Named("indexing", "stutter", Service("WSearch", 4))),
+                Restart(Named("telemetry", "background",
+                    Service("DiagTrack", 4),
+                    new TaskOff("Customer Experience Improvement Program", "Consolidator"),
+                    new TaskOff("Customer Experience Improvement Program", "UsbCeip"),
+                    new TaskOff(@"Feedback\Siuf", "DmClient"),
+                    new TaskOff(@"Feedback\Siuf", "DmClientOnScenarioDownload"),
+                    new TaskOff("Autochk", "Proxy"))),
+                Named("appraiser", "stutter",
+                    new TaskOff("Application Experience", "Microsoft Compatibility Appraiser"),
+                    new TaskOff("Application Experience", "Microsoft Compatibility Appraiser Exp")),
+                Restart(Named("bgapps", "background", Machine(policies + @"Windows\AppPrivacy", "LetAppsRunInBackground", 2))),
+                Restart(Named("edge", "memory",
+                    Machine(policies + "Edge", "StartupBoostEnabled", 0),
+                    Machine(policies + "Edge", "BackgroundModeEnabled", 0))),
+                Restart(Named("websearch", "snappier", User(@"Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", 1))),
+                Restart(Named("delivery", "ping", Machine(policies + @"Windows\DeliveryOptimization", "DODownloadMode", 0))),
+                Restart(Named("maps", "background", Service("MapsBroker", 4), new TaskOff("Maps", "MapsUpdateTask"))),
+                Restart(Named("location", "background", Service("lfsvc", 4))),
+                Restart(Named("printing", "background", Service("Spooler", 4))),
+                Restart(Named("faststartup", "reliable",
+                    Machine(@"SYSTEM\CurrentControlSet\Control\Session Manager\Power", "HiberbootEnabled", 0))),
+                Named("drivers", "reliable", Machine(policies + @"Windows\WindowsUpdate", "ExcludeWUDriversInQualityUpdate", 1)),
+                Named("suggestions", "tidier",
+                    User(content, "SilentInstalledAppsEnabled", 0),
+                    User(content, "SystemPaneSuggestionsEnabled", 0),
+                    User(content, "SubscribedContent-338388Enabled", 0),
+                    User(content, "SubscribedContent-338389Enabled", 0))
+            };
+            if (Windows11)
+            {
+                tweaks.Insert(4, Restart(Named("widgets", "memory", Machine(policies + "Dsh", "AllowNewsAndInterests", 0))));
+                // Manual, not off: fully disabling it is reported to make taskbar icons disappear.
+                tweaks.Insert(5, Restart(Named("ai", "memory", Service("WSAIFabricSvc", 3))));
+            }
+            return Available(tweaks);
         }
 
         public static List<Tweak> Startup()

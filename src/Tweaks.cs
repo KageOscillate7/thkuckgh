@@ -124,18 +124,6 @@ namespace PCTweaker
             return tweak;
         }
 
-        static bool Windows11
-        {
-            get
-            {
-                using (var key = Reg.Machine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
-                {
-                    int build;
-                    return key == null || !int.TryParse(key.GetValue("CurrentBuildNumber") as string, out build) || build >= 22000;
-                }
-            }
-        }
-
         /// <summary>Power saving switches of every network card whose driver has them.</summary>
         static Setting[] NetworkPower()
         {
@@ -153,16 +141,27 @@ namespace PCTweaker
             return found.ToArray();
         }
 
-        /// <summary>Drops whatever this Windows version does not have.</summary>
+        /// <summary>Drops whatever this Windows version does not have, and what drains a laptop's battery.</summary>
         static List<Tweak> Available(IEnumerable<RegistryTweak> tweaks)
         {
             var available = new List<Tweak>();
             foreach (var tweak in tweaks)
             {
-                tweak.Values = tweak.Values.Where(v => v.Exists).ToArray();
-                if (tweak.Values.Length > 0) available.Add(tweak);
+                tweak.Values = Usable(tweak.Values);
+                bool wasteful = Checks.Laptop && (tweak.Id == "throttling" || tweak.Id == "devicepower");
+                if (tweak.Values.Length > 0 && (!wasteful || tweak.CanUndo)) available.Add(tweak);
             }
             return available;
+        }
+
+        /// <summary>A setting that cannot even be read, such as a task while Task Scheduler is off, must not stop the app.</summary>
+        public static Setting[] Usable(IEnumerable<Setting> settings)
+        {
+            return settings.Where(s =>
+            {
+                try { return s.Exists; }
+                catch (Exception) { return false; }
+            }).ToArray();
         }
 
         public static List<Tweak> System()
@@ -174,9 +173,9 @@ namespace PCTweaker
                 User(CurrentVersion + "GameDVR", "AppCaptureEnabled", 0),
                 User(CurrentVersion + "GameDVR", "HistoricalCaptureEnabled", 0)));
             tweaks.Add(Named("gamemode", "small", User(@"Software\Microsoft\GameBar", "AutoGameModeEnabled", 1)));
-            tweaks.Add(Restart(Named("hags", "small",
+            if (Checks.WindowsBuild >= 19041) tweaks.Add(Restart(Named("hags", "small",
                 Machine(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", 2))));
-            if (Windows11)
+            if (Checks.WindowsBuild >= Checks.Windows11)
                 tweaks.Add(Named("windowed", "lag", new RegValue
                 {
                     PerUser = true, Path = @"Software\Microsoft\DirectX\UserGpuPreferences", Name = "DirectXUserGlobalSettings",
@@ -226,7 +225,7 @@ namespace PCTweaker
             return int.TryParse(value as string, out number) ? number : fallback;
         }
 
-        public static List<RegistryTweak> InGames() { return Games.Find(DisplayTweak.FastestRefreshRate()); }
+        public static List<RegistryTweak> InGames() { return Games.Find(DisplayTweak.FastestRefreshRate(), Checks.Nvidia); }
 
         public static List<Tweak> Background()
         {
@@ -274,7 +273,7 @@ namespace PCTweaker
                     User(content, "SubscribedContent-338388Enabled", 0),
                     User(content, "SubscribedContent-338389Enabled", 0))
             };
-            if (Windows11)
+            if (Checks.WindowsBuild >= Checks.Windows11)
             {
                 // Manual, not off: fully disabling it is reported to make taskbar icons disappear.
                 tweaks.Insert(4, Restart(Named("ai", "memory", Service("WSAIFabricSvc", 3))));

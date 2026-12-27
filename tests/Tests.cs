@@ -161,8 +161,8 @@ static class Tests
         File.WriteAllText(video, dota);
         File.WriteAllText(convars, engine);
 
-        Func<string, RegistryTweak> game = id => Games.Find(144).Single(t => t.Id == id);
-        var ids = Games.Find(144).Select(t => t.Id).ToList();
+        Func<string, RegistryTweak> game = id => Games.Find(144, true).Single(t => t.Id == id);
+        var ids = Games.Find(144, true).Select(t => t.Id).ToList();
         foreach (string id in ids)
         {
             Check(!game(id).IsApplied, id + " starts unapplied");
@@ -199,6 +199,25 @@ static class Tests
         var running = new GameFile(video, self, new GameOption { Key = "setting.r_ssao", Target = "false" });
         try { running.Apply(); } catch (InvalidOperationException) { }
         Check(File.ReadAllText(video) == dota && !running.HasBackup, "nothing changes while the game runs");
+
+        File.WriteAllText(video, dota);
+        File.WriteAllText(convars, engine);
+        var amd = Games.Find(144, false).Single(t => t.Id == "dota");
+        amd.Apply();
+        Check(amd.IsApplied && File.ReadAllText(video).Contains("\"setting.r_low_latency\"\t\t\"0\""),
+            "without an NVIDIA card Reflex is left alone and the game still counts as optimized");
+        amd.Undo();
+
+        Check(Catalog.Usable(new Setting[] { new Unreadable() }).Length == 0, "a setting that cannot be read is skipped");
         Directory.Delete(root, true);
     }
+}
+
+class Unreadable : Setting
+{
+    protected override string BackupId { get { return "Unreadable"; } }
+    public override bool Exists { get { throw new UnauthorizedAccessException(); } }
+    public override bool IsApplied { get { return false; } }
+    public override void Apply() { }
+    public override void Undo() { }
 }

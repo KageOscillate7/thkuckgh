@@ -69,8 +69,10 @@ namespace PCTweaker
             Theme.Box(g, ClientRectangle, 12, Theme.Surface, Theme.Border);
             if (Tweak == null) return;
 
-            int size = Math.Min(Theme.Px(96), Math.Max(Theme.Px(40), Height - Theme.Px(320))), y = Pad;
-            var area = new Rectangle((Width - size) / 2, y, size, size);
+            // On small screens the icon moves beside the name so the description still fits.
+            bool compact = Height < Theme.Px(380);
+            int size = compact ? Theme.Px(48) : Math.Min(Theme.Px(96), Height - Theme.Px(320)), y = Pad;
+            var area = new Rectangle(compact ? Pad : (Width - size) / 2, y, size, size);
             var image = Icons.Game(Tweak.Id, Theme.Px(96));
             if (image != null)
             {
@@ -83,18 +85,19 @@ namespace PCTweaker
                 Icons.Draw(g, Icons.Glyph("games"), area, Theme.Muted, true);
             }
 
-            int width = Width - Pad * 2;
-            y = area.Bottom + Theme.Px(14);
-            y = Line(g, Tweak.Name, Theme.Title, Theme.Text, y, width) + Theme.Px(2);
-            y = Line(g, status, Theme.BodyStrong, statusColor, y, width) + Theme.Px(12);
+            int width = Width - Pad * 2, left = compact ? area.Right + Theme.Px(14) : Pad;
+            var align = compact ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter;
+            y = compact ? Pad - Theme.Px(4) : area.Bottom + Theme.Px(14);
+            y = Line(g, Tweak.Name, Theme.Title, Theme.Text, left, y, align) + Theme.Px(2);
+            y = Math.Max(area.Bottom, Line(g, status, Theme.BodyStrong, statusColor, left, y, align)) + Theme.Px(12);
             TextRenderer.DrawText(g, Tweak.Details, Theme.Body, new Rectangle(Pad, y, width, Math.Max(0, Optimize.Top - y - Theme.Px(8))),
-                Theme.Muted, Theme.Wrap | TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis);
+                Theme.Muted, Theme.Wrap | align | TextFormatFlags.EndEllipsis);
         }
 
-        int Line(Graphics g, string text, Font font, Color color, int y, int width)
+        int Line(Graphics g, string text, Font font, Color color, int x, int y, TextFormatFlags align)
         {
-            int height = Theme.Measure(text, font, width).Height;
-            TextRenderer.DrawText(g, text, font, new Rectangle(Pad, y, width, height), color, Theme.Wrap | TextFormatFlags.HorizontalCenter);
+            int width = Width - Pad - x, height = Theme.Measure(text, font, width).Height;
+            TextRenderer.DrawText(g, text, font, new Rectangle(x, y, width, height), color, Theme.Wrap | align);
             return y + height;
         }
     }

@@ -235,7 +235,7 @@ namespace PCTweaker
         }
 
         /// <summary>One tweak per game. A tweak with no values means the game's settings were not found.</summary>
-        public static List<RegistryTweak> Find(int refreshRate)
+        public static List<RegistryTweak> Find(int refreshRate, bool nvidia)
         {
             Func<string, bool> fastEnough = v => Number(v) == 0 || Number(v) >= refreshRate;
             Func<string, bool> reflexOn = v => Number(v) >= 1;
@@ -248,7 +248,7 @@ namespace PCTweaker
                 fortnite.Add(new GameFile(file, Fortnite,
                     Option("D3DRHIPreference", "PreferredFeatureLevel", "es31"),
                     Option("PerformanceMode", "MeshQuality", "0")));
-                fortnite.Add(new GameFile(file, Fortnite, Option(Main, "LatencyTweak2", "1", reflexOn)));
+                if (nvidia) fortnite.Add(new GameFile(file, Fortnite, Option(Main, "LatencyTweak2", "1", reflexOn)));
                 if (refreshRate > 0)
                     fortnite.Add(new GameFile(file, Fortnite,
                         Option(Main, "FrameRateLimit", refreshRate + ".000000", fastEnough),
@@ -271,7 +271,7 @@ namespace PCTweaker
                 dota.AddRange(DotaFiles("machine_convars.vcfg", Option(null, "fps_max", refreshRate.ToString(), fastEnough)));
                 dota.AddRange(DotaFiles("video.txt", Video("mat_vsync", "0")));
             }
-            dota.AddRange(DotaFiles("video.txt", Video("r_low_latency", "1", reflexOn)));
+            if (nvidia) dota.AddRange(DotaFiles("video.txt", Video("r_low_latency", "1", reflexOn)));
             dota.AddRange(DotaFiles("video.txt",
                 // Without this the game uses its quality slider and ignores the options below.
                 Video("useadvanced", "1"),
@@ -295,7 +295,7 @@ namespace PCTweaker
             return new RegistryTweak
             {
                 Id = id, Name = Lang.T(id + ".name"), Details = Lang.T(id + ".text"),
-                Values = values.Where(v => v.Exists).ToArray()
+                Values = Catalog.Usable(values)
             };
         }
     }

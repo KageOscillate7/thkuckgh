@@ -12,7 +12,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("PC Tweaker")]
-[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
 
 namespace PCTweaker
 {
@@ -24,11 +24,36 @@ namespace PCTweaker
         [STAThread]
         static void Main(string[] args)
         {
+            try
+            {
+                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+                Application.ThreadException += (sender, e) => ShowError(e.Exception);
+                Start(args);
+            }
+            catch (Exception error) { ShowError(error); }
+        }
+
+        /// <summary>A plain Windows box: it still works when our own window is what failed, and Ctrl+C copies it.</summary>
+        static void ShowError(Exception error)
+        {
+            string text;
+            try { text = Lang.T("msg.crash"); }
+            catch (Exception) { text = "Something went wrong. Press Ctrl+C to copy this message."; }
+            MessageBox.Show(text + "\n\n" + error, "PC Tweaker", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+
+        static void Start(string[] args)
+        {
             bool windows = Environment.OSVersion.Platform == PlatformID.Win32NT;
             if (windows) SetProcessDPIAware();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Lang.Load();
+            if (Checks.WindowsBuild < 10240)
+            {
+                Fail("msg.oldwindows");
+                return;
+            }
             if (windows && !Prepare(args)) return;
             Application.Run(new MainForm());
         }
@@ -44,7 +69,12 @@ namespace PCTweaker
                     Process.Start(new ProcessStartInfo(Application.ExecutablePath, sid)
                     { Verb = "runas", UseShellExecute = true });
                 }
-                catch (Win32Exception) { Fail("msg.admin"); }
+                catch (Win32Exception error)
+                {
+                    const int cancelled = 1223;
+                    if (error.NativeErrorCode != cancelled) throw;
+                    Fail("msg.admin");
+                }
                 return false;
             }
             Reg.UserId = args.Length == 1 ? args[0] : sid;
@@ -401,16 +431,16 @@ namespace PCTweaker
                 Step("cable", "ping", wired == null ? "" : Lang.T("check.mbps", wired), wired <= 100),
                 Step("disk", "stutter", drive == null ? unknown : Lang.T("check.free", drive.AvailableFreeSpace >> 30, FreePercent), drive != null && FreePercent < 15),
                 Step("updates", "reliable"),
-                Step("reflex", "lag"),
+                Checks.Nvidia ? Step("reflex", "lag") : null,
                 Step("sqm", "ping"),
                 Step("dotavulkan", "varies"),
                 Step("fnstutter", "stutter"),
                 Step("secureboot", "tournament", secure == null ? unknown : Lang.T(secure.Value ? "check.on" : "check.off")),
                 Step("cpuuv", "cooler"),
                 Step("indexfolders", "stutter"),
-                Step("widgets", "memory"),
+                Checks.WindowsBuild >= Checks.Windows11 ? Step("widgets", "memory") : null,
                 Step("uninstall", "tidier")
-            }.OrderByDescending(r => r.StatusColor == Theme.Warn).ToList();
+            }.Where(r => r != null).OrderByDescending(r => r.StatusColor == Theme.Warn).ToList();
         }
 
         static long FreePercent { get { return drive.AvailableFreeSpace * 100 / drive.TotalSize; } }

@@ -4,12 +4,40 @@ using System.IO;
 using System.Linq;
 using System.Net.NetworkInformation;
 using System.Text.RegularExpressions;
+using System.Windows.Forms;
 
 namespace PCTweaker
 {
     /// <summary>Read-only checks for problems that no Windows setting can fix. Null means "could not tell".</summary>
     static class Checks
     {
+        public const int Windows11 = 22000;
+
+        /// <summary>Counts as the newest when unreadable, so nothing is hidden by mistake.</summary>
+        public static readonly int WindowsBuild = ReadBuild();
+
+        /// <summary>The library that NVIDIA's driver installs and Reflex needs. Also right on laptops with two graphics chips.</summary>
+        public static readonly bool Nvidia = File.Exists(Path.Combine(Environment.SystemDirectory,
+            Environment.Is64BitProcess ? "nvapi64.dll" : "nvapi.dll"));
+
+        public static readonly bool Laptop = HasBattery();
+
+        static int ReadBuild()
+        {
+            using (var key = Reg.Machine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
+            {
+                int build;
+                return key != null && int.TryParse(key.GetValue("CurrentBuildNumber") as string, out build) ? build : int.MaxValue;
+            }
+        }
+
+        static bool HasBattery()
+        {
+            if (Environment.OSVersion.Platform != PlatformID.Win32NT) return false;
+            var status = SystemInformation.PowerStatus.BatteryChargeStatus;
+            return status != BatteryChargeStatus.Unknown && (status & BatteryChargeStatus.NoSystemBattery) == 0;
+        }
+
         /// <summary>NVIDIA only: without Resizable BAR the processor sees a 256 MB window of video memory.</summary>
         public static bool? ResizableBar()
         {

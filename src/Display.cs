@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
@@ -41,7 +40,11 @@ namespace PCTweaker
         /// <summary>Of the connected monitors as they are set now; 0 if unknown.</summary>
         public static int FastestRefreshRate()
         {
-            return Find().Cast<DisplayTweak>().Select(d => d.Current().dmDisplayFrequency).DefaultIfEmpty(0).Max();
+            int fastest = 0;
+            foreach (DisplayTweak display in Find())
+                try { fastest = Math.Max(fastest, display.Current().dmDisplayFrequency); }
+                catch (InvalidOperationException) { } // Remote or just unplugged.
+            return fastest > 1 ? fastest : 0; // Windows reports 1 for "whatever the hardware does".
         }
 
         DevMode Current()

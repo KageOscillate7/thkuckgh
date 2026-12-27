@@ -22,6 +22,7 @@ A small PowerShell toolkit plus per-machine profiles and records.
 ## Layout
 
 ```
+WinTune.bat                  double-click menu (elevates, then runs toolkit/menu.ps1)
 toolkit/wintune.ps1          entry point (modes below)
 toolkit/lib/                 Common, Audit, Bench, Tweaks
 profiles/<system>/profile.json   hardware match + tweak definitions with status and rationale
@@ -35,7 +36,11 @@ CHANGELOG.md, WORKLOG.md     what changed in the repo / what was done on the mac
 
 ## Install and use
 
-Elevated Windows PowerShell 5.1 or later, on the target machine:
+**Easiest:** double-click `WinTune.bat`. It asks for administrator rights, picks the profile that
+matches the PC and shows a menu: view tweaks, turn one on or off, undo everything, audit,
+benchmark, compare runs, save a rollback package.
+
+**Command line:** elevated Windows PowerShell 5.1 or later, on the target machine:
 
 ```powershell
 git clone https://github.com/KageOscillate7/thkuckgh.git C:\WinTune

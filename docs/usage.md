@@ -1,5 +1,26 @@
 # Usage and methodology
 
+## Menu (`WinTune.bat`)
+
+Double-click `WinTune.bat`. It relaunches itself as administrator and opens a menu for the profile
+that matches the PC. Every option calls the same modes described below.
+
+| Key | Action | Mode used |
+|---|---|---|
+| 1 | Show tweaks and whether each is on | reads state directly |
+| 2 | Turn a tweak on (shows rationale and risk, asks to confirm) | `apply -Only <id>` |
+| 3 | Turn a tweak off, restoring the saved original | `rollback -Only <id>` |
+| 4 | Undo all changes made by the tool | `rollback` |
+| 5 | Check that settings are still in place | `verify` |
+| 6 | Audit this PC | `audit` |
+| 7 | Benchmark the system (cpu, mem, idle, dpc) | `bench` |
+| 8 | Benchmark a running game (needs PresentMon in `tools\`) | `bench -Tests frames` |
+| 9 | Compare two benchmark runs picked from a list | `compare` |
+| S / O / Q | Save a rollback package / open the results folder / quit | `export-rollback` |
+
+Rejected tweaks are listed under 1 but cannot be turned on from the menu. Started without
+administrator rights (`toolkit\menu.ps1` directly) the menu is view-only.
+
 ## Modes
 
 | Mode | Changes the system? | What it does |

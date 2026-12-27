@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0 - 2026-12-27
+
+### Added
+- `WinTune.bat`: double-click launcher that elevates and opens an interactive menu
+  (`toolkit/menu.ps1`) for viewing tweaks, turning them on and off, undoing everything, auditing,
+  benchmarking, comparing runs and saving rollback packages. The profile is chosen automatically
+  from the hardware.
+
+### Known gaps
+- On the desktop the menu was exercised without administrator rights only (list, turn-on dialog up
+  to the confirmation, compare, verify, empty-ledger messages). The elevation step of the batch
+  file and applying or undoing a tweak through the menu have not been run.
+
 ## 0.1.0 - 2026-12-26
 
 ### Added

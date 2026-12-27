@@ -145,7 +145,7 @@ function Open-Results {
     Start-Process explorer.exe $d
 }
 
-if (-not (Test-Admin)) { Write-Host 'Administrator rights are required. Start WinTune.bat instead.' -ForegroundColor Red; Wait-Key; exit 1 }
+$isAdmin = Test-Admin
 $prof = Find-LocalProfile
 if (-not $prof) {
     Write-Host 'This PC does not match any profile in the profiles folder, so nothing can be managed here.' -ForegroundColor Red
@@ -159,6 +159,7 @@ while ($true) {
     Write-Host '  WinTune' -ForegroundColor Cyan
     Write-Host "  $($prof.description)"
     Write-Host "  Profile: $($prof.name)    Settings changed by this tool: $(@(Get-Applied).Count)"
+    if (-not $isAdmin) { Write-Host '  Not running as administrator: viewing only. Start WinTune.bat to change or measure.' -ForegroundColor Yellow }
     Write-Host ''
     Write-Host '  Tweaks'
     Write-Host '    1  Show tweaks and their state'

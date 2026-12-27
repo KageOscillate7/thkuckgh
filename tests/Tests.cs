@@ -129,5 +129,9 @@ static class Tests
         Check(Checks.ParseBar("    BAR1 Memory Usage\n        Total   : 256 MiB\n") == false, "Resizable BAR off is detected");
         Check(Checks.ParseBar("    BAR1 Memory Usage\n        Total   : 16384 MiB\n") == true, "Resizable BAR on is detected");
         Check(Checks.ParseBar("N/A") == null, "unknown Resizable BAR state is not guessed");
+
+        var refused = new RegValue { PerUser = true, Path = GameBar, Name = "Refused", Target = 1, Change = v => { throw new UnauthorizedAccessException(); } };
+        try { refused.Apply(); } catch (UnauthorizedAccessException) { }
+        Check(!refused.HasBackup, "a change Windows refuses leaves nothing to undo");
     }
 }

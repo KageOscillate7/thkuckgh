@@ -274,10 +274,9 @@ namespace PCTweaker
             };
             if (Windows11)
             {
-                tweaks.Insert(4, Restart(Named("widgets", "memory", Machine(policies + "Dsh", "AllowNewsAndInterests", 0))));
                 // Manual, not off: fully disabling it is reported to make taskbar icons disappear.
-                tweaks.Insert(5, Restart(Named("ai", "memory", Service("WSAIFabricSvc", 3))));
-                tweaks.Insert(6, Restart(Named("preload", "memory", User(CurrentVersion + @"Explorer\Advanced", "ShouldPrelaunchFileExplorer", 0))));
+                tweaks.Insert(4, Restart(Named("ai", "memory", Service("WSAIFabricSvc", 3))));
+                tweaks.Insert(5, Restart(Named("preload", "memory", User(CurrentVersion + @"Explorer\Advanced", "ShouldPrelaunchFileExplorer", 0))));
             }
             return Available(tweaks);
         }

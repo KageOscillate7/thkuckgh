@@ -12,7 +12,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("PC Tweaker")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.3.1.0")]
 
 namespace PCTweaker
 {
@@ -354,6 +354,7 @@ namespace PCTweaker
                 Step("sqm", "ping"),
                 Step("cpuuv", "cooler"),
                 Step("indexfolders", "stutter"),
+                Step("widgets", "memory"),
                 Step("uninstall", "tidier")
             }.OrderByDescending(r => r.StatusColor == Theme.Warn).ToList();
         }

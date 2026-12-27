@@ -65,7 +65,8 @@ namespace PCTweaker
             {
                 object current = key.GetValue(Name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
                 Backup.Save(BackupId, current, current == null ? Kind : key.GetValueKind(Name));
-                key.SetValue(Name, Change != null ? Change(current) : Target, Kind);
+                try { key.SetValue(Name, Change != null ? Change(current) : Target, Kind); }
+                catch { Backup.Delete(BackupId); throw; }
             }
         }
 

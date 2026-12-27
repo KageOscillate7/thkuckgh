@@ -62,6 +62,9 @@ static class Tests
             using (var key = Registry.LocalMachine.CreateSubKey(@"SYSTEM\CurrentControlSet\Services\" + service))
                 key.SetValue("Start", 2, RegistryValueKind.DWord);
 
+        const string card = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\0001";
+        using (var key = Registry.LocalMachine.CreateSubKey(card)) key.SetValue("*EEE", "1", RegistryValueKind.String);
+
         foreach (var tweak in Catalog.System().Concat(Catalog.Background()))
         {
             Check(!tweak.IsApplied && !tweak.CanUndo, tweak.Id + " starts unapplied");
@@ -120,5 +123,11 @@ static class Tests
             Check(Equals(key.GetValue("Start"), 3), "AI service can still start on demand");
         using (var key = Registry.LocalMachine.CreateSubKey(ai)) key.SetValue("Start", 4, RegistryValueKind.DWord);
         Check(Find("ai").IsApplied, "a service the user turned off stays off");
+        using (var key = Registry.LocalMachine.OpenSubKey(card))
+            Check(Equals(key.GetValue("*EEE"), "1") && key.GetValue("PowerSavingMode") == null,
+                "network card keeps its original values and gains none");
+        Check(Checks.ParseBar("    BAR1 Memory Usage\n        Total   : 256 MiB\n") == false, "Resizable BAR off is detected");
+        Check(Checks.ParseBar("    BAR1 Memory Usage\n        Total   : 16384 MiB\n") == true, "Resizable BAR on is detected");
+        Check(Checks.ParseBar("N/A") == null, "unknown Resizable BAR state is not guessed");
     }
 }

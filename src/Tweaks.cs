@@ -136,6 +136,23 @@ namespace PCTweaker
             }
         }
 
+        /// <summary>Power saving switches of every network card whose driver has them.</summary>
+        static Setting[] NetworkPower()
+        {
+            const string cards = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}";
+            var found = new List<Setting>();
+            using (var root = Reg.Machine.OpenSubKey(cards))
+            {
+                if (root == null) return found.ToArray();
+                foreach (string card in root.GetSubKeyNames().Where(n => n.Length == 4 && n.All(char.IsDigit)))
+                    using (var key = root.OpenSubKey(card))
+                        foreach (string name in new[] { "*EEE", "AdvancedEEE", "EnableGreenEthernet", "PowerSavingMode" })
+                            if (key.GetValue(name) is string)
+                                found.Add(new RegValue { Path = cards + "\\" + card, Name = name, Target = "0", Kind = RegistryValueKind.String });
+            }
+            return found.ToArray();
+        }
+
         /// <summary>Drops whatever this Windows version does not have.</summary>
         static List<Tweak> Available(IEnumerable<RegistryTweak> tweaks)
         {
@@ -234,6 +251,18 @@ namespace PCTweaker
                 Restart(Named("maps", "background", Service("MapsBroker", 4), new TaskOff("Maps", "MapsUpdateTask"))),
                 Restart(Named("location", "background", Service("lfsvc", 4))),
                 Restart(Named("printing", "background", Service("Spooler", 4))),
+                Restart(Named("netpower", "ping", NetworkPower())),
+                Named("devicepower", "reliable",
+                    new PowerValue("2a737441-1930-4402-8d77-b2bebba308a3", "48e6b7a6-50f5-4782-a5d4-53bb8f07e226", 0),
+                    new PowerValue("501a4d13-42af-4429-9fd1-a8218c268e20", "ee12f906-d277-404b-b6da-e5fa1a576df5", 0)),
+                Named("storeupdates", "background", Machine(policies + "WindowsStore", "AutoDownload", 2)),
+                Restart(Named("activity", "background",
+                    Machine(policies + @"Windows\System", "PublishUserActivities", 0),
+                    Machine(policies + @"Windows\System", "UploadUserActivities", 0))),
+                Named("nags", "interrupt",
+                    User(CurrentVersion + "UserProfileEngagement", "ScoobeSystemSettingEnabled", 0),
+                    User(CurrentVersion + @"Explorer\Advanced", "ShowSyncProviderNotifications", 0),
+                    User(content, "SubscribedContent-310093Enabled", 0)),
                 Restart(Named("faststartup", "reliable",
                     Machine(@"SYSTEM\CurrentControlSet\Control\Session Manager\Power", "HiberbootEnabled", 0))),
                 Named("drivers", "reliable", Machine(policies + @"Windows\WindowsUpdate", "ExcludeWUDriversInQualityUpdate", 1)),
@@ -248,6 +277,7 @@ namespace PCTweaker
                 tweaks.Insert(4, Restart(Named("widgets", "memory", Machine(policies + "Dsh", "AllowNewsAndInterests", 0))));
                 // Manual, not off: fully disabling it is reported to make taskbar icons disappear.
                 tweaks.Insert(5, Restart(Named("ai", "memory", Service("WSAIFabricSvc", 3))));
+                tweaks.Insert(6, Restart(Named("preload", "memory", User(CurrentVersion + @"Explorer\Advanced", "ShouldPrelaunchFileExplorer", 0))));
             }
             return Available(tweaks);
         }

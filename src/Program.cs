@@ -12,7 +12,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("PC Tweaker")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 
 namespace PCTweaker
 {
@@ -308,11 +308,17 @@ namespace PCTweaker
     {
         static int sticks, gigabytes, speed;
         static bool detected;
+        static bool? bar;
+        static long? wired;
+        static System.IO.DriveInfo drive;
 
         static void Detect()
         {
             if (detected) return;
             detected = true;
+            bar = Checks.ResizableBar();
+            wired = Checks.WiredSpeed();
+            drive = Checks.SystemDrive();
             try
             {
                 using (var search = new ManagementObjectSearcher("SELECT * FROM Win32_PhysicalMemory"))
@@ -333,27 +339,33 @@ namespace PCTweaker
             string unknown = Lang.T("ram.unknown");
             return new List<Row>
             {
-                Step("upscaling", "veryhigh", ""),
-                Step("raytracing", "veryhigh", ""),
-                Step("dualchannel", "high", sticks > 0 ? Lang.T("ram.modules", sticks, gigabytes) : unknown),
+                Step("upscaling", "veryhigh"),
+                Step("raytracing", "veryhigh"),
+                Step("dualchannel", "high", sticks > 0 ? Lang.T("ram.modules", sticks, gigabytes) : unknown, sticks == 1),
                 Step("xmp", "high", speed > 0 ? Lang.T("ram.speed", speed) : unknown),
-                Step("heat", "ifhot", ""),
-                Step("gpuuv", "medium", ""),
-                Step("rebar", "varies", ""),
-                Step("reflex", "lag", ""),
-                Step("sqm", "ping", ""),
-                Step("cpuuv", "cooler", ""),
-                Step("indexfolders", "stutter", ""),
-                Step("uninstall", "tidier", "")
-            };
+                Step("rebar", "varies", bar == null ? unknown : Lang.T(bar.Value ? "check.on" : "check.off"), bar == false),
+                Step("heat", "ifhot"),
+                Step("overlays", "varies"),
+                Step("gpuuv", "medium"),
+                Step("cable", "ping", wired == null ? "" : Lang.T("check.mbps", wired), wired <= 100),
+                Step("disk", "stutter", drive == null ? unknown : Lang.T("check.free", drive.AvailableFreeSpace >> 30, FreePercent), drive != null && FreePercent < 15),
+                Step("updates", "reliable"),
+                Step("reflex", "lag"),
+                Step("sqm", "ping"),
+                Step("cpuuv", "cooler"),
+                Step("indexfolders", "stutter"),
+                Step("uninstall", "tidier")
+            }.OrderByDescending(r => r.StatusColor == Theme.Warn).ToList();
         }
 
-        static Row Step(string id, string gain, string status)
+        static long FreePercent { get { return drive.AvailableFreeSpace * 100 / drive.TotalSize; } }
+
+        static Row Step(string id, string gain, string status = "", bool problem = false)
         {
             return new Row
             {
                 Text = Lang.T(id + ".name"), Details = Lang.T(id + ".text"), Gain = Lang.T("gain." + gain), Status = status,
-                StatusColor = Theme.Text, Selectable = false, AutoCheck = false, TabStop = false,
+                StatusColor = problem ? Theme.Warn : Theme.Text, Selectable = false, AutoCheck = false, TabStop = false,
                 AccessibleRole = AccessibleRole.StaticText
             };
         }
